@@ -188,6 +188,8 @@ Solana. Honest status by component:
 | Settlement engine (`src/settlement.rs`) | **Simulated** | On-chain batch submission not implemented |
 | Latency SLA (sub-10ms target) | **Not measured** | No end-to-end benchmark yet |
 
+**Token:** none exists. The draft token code in this repo is not deployed and has no value. Whether StreamSync ever has a token is for the community to decide by consensus; any token would be earned, never sold.
+
 ### Tests
 
 `cargo test --workspace` runs about 200 unit and integration tests across the workspace
