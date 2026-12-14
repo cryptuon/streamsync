@@ -1,5 +1,9 @@
 # Performance Guarantees: How Economics Enforces Speed
 
+> **Status (December 2026):** this page describes the intended design. The latency SLA is not
+> enforced in code yet, settlement is simulated, and no end-to-end latency benchmark exists in
+> the repo. Treat every latency figure below as a target, not a measurement.
+
 Traditional indexing providers make "best effort" promises. We make **economically enforced guarantees** where poor performance directly costs money.
 
 ## The Performance Problem with Current Solutions

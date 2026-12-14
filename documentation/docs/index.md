@@ -8,7 +8,7 @@
     layouts may change. Production use at your own risk.
     Issues + PRs welcome — see the [GitHub repo](https://github.com/cryptuon/streamsync).
 
-StreamSync delivers guaranteed sub-10ms Solana query performance through competitive node operations and market-driven incentives.
+StreamSync is a prototype decentralized indexing network for Solana. Independent, staked operators race to answer each query and are paid on outcome. The design target is sub-10ms reads under a latency SLA enforced by stake; that target has not been benchmarked yet, and parts of the data path are still simulated. See the [project status](https://github.com/cryptuon/streamsync#project-status).
 
 ---
 
@@ -16,11 +16,11 @@ StreamSync delivers guaranteed sub-10ms Solana query performance through competi
 
 <div class="grid cards" markdown>
 
--   :material-speedometer:{ .lg .middle } __Sub-10ms Performance__
+-   :material-speedometer:{ .lg .middle } __Latency-first design__
 
     ---
 
-    Racing competition between 3-5 nodes ensures the fastest response wins. Performance guarantees backed by economics.
+    Racing competition between 3-5 nodes means the fastest correct response wins. The sub-10ms latency target is a design goal, backed by economics once settlement is live.
 
     [:octicons-arrow-right-24: Learn about racing](concepts/racing-competition.md)
 
