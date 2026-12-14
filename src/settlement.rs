@@ -293,12 +293,19 @@ impl SettlementEngine {
         let mut total_amount = 0u64;
         let mut processed_count = 0usize;
 
-        // Drain pending rewards
+        // Drain pending rewards. Everything drained is kept in `drained` so it can be
+        // put back if the on-chain submission fails, and anything beyond the batch
+        // limit is returned to the pending queue instead of being dropped.
+        let mut drained: Vec<MicroReward> = Vec::new();
         let node_ids: Vec<_> = self.pending_rewards.iter().map(|e| *e.key()).collect();
 
         for node_id in node_ids {
+            if processed_count >= self.config.max_batch_size {
+                break;
+            }
             if let Some((_, rewards)) = self.pending_rewards.remove(&node_id) {
-                for reward in rewards {
+                let mut rewards = rewards.into_iter();
+                for reward in rewards.by_ref() {
                     let entry = node_rewards.entry(node_id).or_insert(NodeReward {
                         node_id,
                         amount: 0,
@@ -317,16 +324,19 @@ impl SettlementEngine {
 
                     total_amount += reward.amount;
                     processed_count += 1;
+                    drained.push(reward);
 
                     // Limit batch size
                     if processed_count >= self.config.max_batch_size {
                         break;
                     }
                 }
-            }
 
-            if processed_count >= self.config.max_batch_size {
-                break;
+                // Return rewards that did not fit in this batch to the queue
+                let leftover: Vec<MicroReward> = rewards.collect();
+                if !leftover.is_empty() {
+                    self.pending_rewards.entry(node_id).or_default().extend(leftover);
+                }
             }
         }
 
@@ -356,6 +366,12 @@ impl SettlementEngine {
 
         // Submit to on-chain settlement
         let result = self.submit_batch(&batch).await;
+
+        // A failed submission must not lose rewards: put them back in the queue
+        if !result.success {
+            warn!("Settlement batch {} failed; re-queueing {} rewards", batch.batch_id, drained.len());
+            self.requeue(drained);
+        }
 
         // Update stats
         let mut stats = self.stats.write().await;
@@ -412,16 +428,23 @@ impl SettlementEngine {
             };
         }
 
-        // Actual on-chain submission would go here
-        // Using solana_client and anchor_client to submit transaction
-
+        // On-chain submission is not implemented yet. Fail closed rather than
+        // report a fabricated transaction signature as a successful settlement.
+        warn!("On-chain settlement submission is not implemented; batch {} not settled", batch.batch_id);
         SettlementResult {
             batch_id: batch.batch_id,
-            success: true,
-            tx_signature: Some(format!("sig_{}", Uuid::new_v4())),
-            error: None,
-            rewards_processed: batch.rewards.len(),
-            total_settled: batch.total_amount,
+            success: false,
+            tx_signature: None,
+            error: Some("on-chain settlement submission is not implemented yet".to_string()),
+            rewards_processed: 0,
+            total_settled: 0,
+        }
+    }
+
+    /// Put drained rewards back into the pending queue (e.g. after a failed submission)
+    fn requeue(&self, rewards: Vec<MicroReward>) {
+        for reward in rewards {
+            self.pending_rewards.entry(reward.node_id).or_default().push(reward);
         }
     }
 
@@ -551,6 +574,50 @@ mod tests {
         let stats = engine.get_stats().await;
         assert_eq!(stats.pending_rewards, 0);
         assert_eq!(stats.batches_processed, 1);
+    }
+
+    #[tokio::test]
+    async fn test_batch_limit_keeps_leftover_rewards() {
+        let mut config = SettlementConfig::default();
+        config.max_batch_size = 3;
+        let engine = SettlementEngine::new(config);
+
+        // Queue directly: record_reward() would auto-settle at the batch limit
+        let node_id = Uuid::new_v4();
+        let rewards: Vec<MicroReward> = (0..5)
+            .map(|i| MicroReward::new(node_id, 10000, format!("query{}", i), true))
+            .collect();
+        engine.pending_rewards.insert(node_id, rewards);
+
+        let result = engine.process_batch().await.unwrap();
+        assert!(result.success);
+        // Rewards are aggregated per node: three rewards, one node entry
+        assert_eq!(result.total_settled, 30000);
+
+        // The two rewards that did not fit must still be pending
+        assert_eq!(engine.get_pending_for_node(&node_id).await.len(), 2);
+        assert_eq!(engine.get_pending_amount(&node_id).await, 20000);
+    }
+
+    #[tokio::test]
+    async fn test_failed_submission_requeues_rewards() {
+        let mut config = SettlementConfig::default();
+        // With a keypair configured the engine attempts a real submission,
+        // which is not implemented and must fail without losing rewards.
+        config.oracle_keypair_path = Some("/nonexistent/oracle.json".to_string());
+        let engine = SettlementEngine::new(config);
+
+        let node_id = Uuid::new_v4();
+        engine.record_reward(node_id, 10000, "query1".to_string(), true).await.unwrap();
+        engine.record_reward(node_id, 20000, "query2".to_string(), false).await.unwrap();
+
+        let result = engine.process_batch().await.unwrap();
+        assert!(!result.success);
+        assert!(result.tx_signature.is_none());
+        assert_eq!(engine.get_pending_amount(&node_id).await, 30000);
+
+        let stats = engine.get_stats().await;
+        assert_eq!(stats.failed_settlements, 1);
     }
 
     #[tokio::test]
