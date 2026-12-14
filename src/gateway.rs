@@ -12,7 +12,7 @@ use axum::{
     Router,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::str::FromStr;
 use tokio::sync::RwLock;
@@ -23,8 +23,64 @@ use solana_sdk::{
     pubkey::Pubkey,
     signature::Signature,
 };
-use solana_transaction_status::UiTransactionEncoding;
+use solana_transaction_status::{UiTransactionEncoding, UiTransactionTokenBalance};
 use tracing::{info, warn};
+
+/// Placeholder STRM mint (the token is not deployed yet)
+const STRM_MINT: &str = "STRMxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+/// USDC mint on Solana mainnet
+const USDC_MINT: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+/// One row of a transaction's pre/post token balances:
+/// (account index, mint, owner, UI amount)
+type TokenBalanceRow = (u8, String, Option<String>, f64);
+
+fn token_balance_rows(balances: Option<Vec<UiTransactionTokenBalance>>) -> Vec<TokenBalanceRow> {
+    balances
+        .unwrap_or_default()
+        .into_iter()
+        .map(|b| {
+            let owner: Option<String> = Option::from(b.owner.clone());
+            (
+                b.account_index,
+                b.mint,
+                owner,
+                b.ui_token_amount.ui_amount.unwrap_or(0.0),
+            )
+        })
+        .collect()
+}
+
+/// Net amount of `mint` received by token accounts owned by `owner` in one
+/// transaction, computed as post balance minus pre balance per account.
+/// Accounts created in the transaction have no pre balance and count from zero.
+fn spl_amount_received(
+    pre: &[TokenBalanceRow],
+    post: &[TokenBalanceRow],
+    owner: &str,
+    mint: &str,
+) -> f64 {
+    post.iter()
+        .filter(|(_, m, o, _)| m == mint && o.as_deref() == Some(owner))
+        .map(|(idx, _, _, post_amount)| {
+            let pre_amount = pre
+                .iter()
+                .find(|(i, m, _, _)| i == idx && m == mint)
+                .map(|(_, _, _, a)| *a)
+                .unwrap_or(0.0);
+            post_amount - pre_amount
+        })
+        .sum()
+}
+
+/// Key used to remember that a payment proof has already been credited
+fn payment_key(tx_signature: Option<&str>, payment_intent_id: Option<&str>) -> Option<String> {
+    match (tx_signature, payment_intent_id) {
+        (Some(sig), None) => Some(format!("solana:{}", sig)),
+        (None, Some(intent)) => Some(format!("stripe:{}", intent)),
+        _ => None,
+    }
+}
 
 /// API key authentication
 #[derive(Debug, Clone)]
@@ -116,11 +172,29 @@ pub struct PricingInfo {
 pub struct PaymentGateway {
     config: GatewayConfig,
     economics: Arc<RwLock<EconomicsManager>>,
+    /// Payment proofs (Solana signatures, Stripe intents) already credited.
+    /// In memory only: it does not survive a restart (see the persistence issue).
+    consumed_payments: RwLock<HashSet<String>>,
 }
 
 impl PaymentGateway {
     pub fn new(config: GatewayConfig, economics: Arc<RwLock<EconomicsManager>>) -> Self {
-        Self { config, economics }
+        Self {
+            config,
+            economics,
+            consumed_payments: RwLock::new(HashSet::new()),
+        }
+    }
+
+    /// Returns true if this payment proof has already been credited
+    async fn is_payment_consumed(&self, key: &str) -> bool {
+        self.consumed_payments.read().await.contains(key)
+    }
+
+    /// Mark a payment proof as credited. Returns false if it already was,
+    /// so concurrent requests with the same proof cannot both succeed.
+    async fn consume_payment(&self, key: String) -> bool {
+        self.consumed_payments.write().await.insert(key)
     }
 
     /// Create router for payment gateway endpoints
@@ -186,30 +260,22 @@ impl PaymentGateway {
                         }
                     }
 
-                    // For SPL tokens (STRM, USDC), check token account balance changes
-                    if let Some(token_balances) = Option::<Vec<_>>::from(meta.post_token_balances) {
-                        for token_balance in token_balances {
-                            // Get owner from OptionSerializer
-                            let owner: Option<String> = Option::from(token_balance.owner.clone());
-                            if let Some(owner_str) = owner {
-                                if owner_str == self.config.treasury_wallet {
-                                    // Found treasury token account - verify mint matches expected token
-                                    let expected_mint = match token {
-                                        PaymentToken::STRM => "STRMxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-                                        PaymentToken::USDC => "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-                                        _ => continue,
-                                    };
-
-                                    if token_balance.mint == expected_mint {
-                                        if let Some(amount) = token_balance.ui_token_amount.ui_amount {
-                                            if amount >= expected_amount * 0.99 {
-                                                info!("Payment verified: received {} {:?}", amount, token);
-                                                return Ok(true);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                    // For SPL tokens (STRM, USDC), check how much the treasury's token
+                    // account actually received in this transaction (post minus pre).
+                    // Comparing only the post balance would accept any transaction that
+                    // touches a treasury account that already holds enough tokens.
+                    let expected_mint = match token {
+                        PaymentToken::STRM => Some(STRM_MINT),
+                        PaymentToken::USDC => Some(USDC_MINT),
+                        _ => None,
+                    };
+                    if let Some(mint) = expected_mint {
+                        let pre = token_balance_rows(Option::<Vec<_>>::from(meta.pre_token_balances));
+                        let post = token_balance_rows(Option::<Vec<_>>::from(meta.post_token_balances));
+                        let received = spl_amount_received(&pre, &post, &self.config.treasury_wallet, mint);
+                        if received > 0.0 && received >= expected_amount * 0.99 {
+                            info!("Payment verified: received {} {:?}", received, token);
+                            return Ok(true);
                         }
                     }
                 }
@@ -316,6 +382,13 @@ async fn add_credits(
     State(gateway): State<Arc<PaymentGateway>>,
     Json(request): Json<PaymentRequest>,
 ) -> Result<Json<PaymentResponse>, StatusCode> {
+    // Each payment proof can be credited once
+    let key = payment_key(request.tx_signature.as_deref(), request.payment_intent_id.as_deref())
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    if gateway.is_payment_consumed(&key).await {
+        return Err(StatusCode::CONFLICT);
+    }
+
     // Verify payment based on type
     let payment_verified = match (&request.tx_signature, &request.payment_intent_id) {
         (Some(tx_sig), None) => {
@@ -341,6 +414,10 @@ async fn add_credits(
             credits_added: 0.0,
             new_balance: 0.0,
         }));
+    }
+
+    if !gateway.consume_payment(key).await {
+        return Err(StatusCode::CONFLICT);
     }
 
     let mut economics = gateway.economics.write().await;
@@ -440,5 +517,75 @@ pub async fn charge_for_request(
             }
         }
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TREASURY: &str = "Treasury1111111111111111111111111111111111";
+
+    fn row(idx: u8, mint: &str, owner: &str, amount: f64) -> TokenBalanceRow {
+        (idx, mint.to_string(), Some(owner.to_string()), amount)
+    }
+
+    #[test]
+    fn spl_received_is_post_minus_pre() {
+        // Treasury already held 1000 USDC and received 5 in this transaction
+        let pre = vec![row(1, USDC_MINT, TREASURY, 1000.0)];
+        let post = vec![row(1, USDC_MINT, TREASURY, 1005.0)];
+        assert_eq!(spl_amount_received(&pre, &post, TREASURY, USDC_MINT), 5.0);
+    }
+
+    #[test]
+    fn spl_large_existing_balance_is_not_a_payment() {
+        // A transaction that leaves the treasury balance unchanged pays nothing,
+        // however large the balance is.
+        let pre = vec![row(1, USDC_MINT, TREASURY, 1_000_000.0)];
+        let post = vec![row(1, USDC_MINT, TREASURY, 1_000_000.0)];
+        assert_eq!(spl_amount_received(&pre, &post, TREASURY, USDC_MINT), 0.0);
+    }
+
+    #[test]
+    fn spl_new_token_account_counts_from_zero() {
+        let post = vec![row(2, USDC_MINT, TREASURY, 42.0)];
+        assert_eq!(spl_amount_received(&[], &post, TREASURY, USDC_MINT), 42.0);
+    }
+
+    #[test]
+    fn spl_ignores_other_mints_and_owners() {
+        let pre = vec![row(1, USDC_MINT, "someone-else", 0.0), row(3, "OtherMint", TREASURY, 0.0)];
+        let post = vec![row(1, USDC_MINT, "someone-else", 50.0), row(3, "OtherMint", TREASURY, 50.0)];
+        assert_eq!(spl_amount_received(&pre, &post, TREASURY, USDC_MINT), 0.0);
+    }
+
+    #[test]
+    fn payment_key_requires_exactly_one_proof() {
+        assert_eq!(payment_key(Some("abc"), None).as_deref(), Some("solana:abc"));
+        assert_eq!(payment_key(None, Some("pi_1")).as_deref(), Some("stripe:pi_1"));
+        assert!(payment_key(None, None).is_none());
+        assert!(payment_key(Some("abc"), Some("pi_1")).is_none());
+    }
+
+    #[tokio::test]
+    async fn payment_proof_can_only_be_consumed_once() {
+        let (manager, _events) = EconomicsManager::new();
+        let economics = Arc::new(RwLock::new(manager));
+        let gateway = PaymentGateway::new(
+            GatewayConfig {
+                stripe_secret_key: None,
+                solana_rpc_url: "http://127.0.0.1:8899".to_string(),
+                treasury_wallet: TREASURY.to_string(),
+                supported_tokens: vec![PaymentToken::USDC],
+                minimum_payment_usd: 1.0,
+            },
+            economics,
+        );
+
+        let key = payment_key(Some("sig1"), None).unwrap();
+        assert!(!gateway.is_payment_consumed(&key).await);
+        assert!(gateway.consume_payment(key.clone()).await);
+        assert!(gateway.is_payment_consumed(&key).await);
+        assert!(!gateway.consume_payment(key).await);
     }
 }
