@@ -332,10 +332,10 @@ Estimated daily revenue at network maturity:
 
 | Specialization | Queries/Day | Avg Reward | Daily Revenue |
 |----------------|-------------|------------|---------------|
-| Speed Runner | 100,000 | 0.0013 STRM | 130 STRM |
-| Cache Optimizer | 80,000 | 0.0015 STRM | 120 STRM |
-| Archive Node | 10,000 | 0.0012 STRM | 12 STRM |
-| Reconstruction | 5,000 | 0.002 STRM | 10 STRM |
+| Speed Runner | 100,000 | 0.0013 units | 130 units |
+| Cache Optimizer | 80,000 | 0.0015 units | 120 units |
+| Archive Node | 10,000 | 0.0012 units | 12 units |
+| Reconstruction | 5,000 | 0.002 units | 10 units |
 
 !!! note "Market Dynamics"
     Actual revenue depends on network demand for each query type. Niche specializations (Archive, Reconstruction) have less competition.

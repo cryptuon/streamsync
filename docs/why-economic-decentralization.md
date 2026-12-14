@@ -126,11 +126,11 @@ Customer gets guaranteed service
 ## Implementation: Economic Decentralization from Day 1
 
 ### Founding Operator Cohort
-Instead of launching as a single company, we recruit 4-5 founding operators:
+Instead of a single provider running the network, the plan is to recruit 4-5 founding operators:
 
 **Operator A - RPC Company**: Already has infrastructure, wants diversification
 **Operator B - Exchange**: Needs fast data, willing to provide it to others
-**Operator C - Crypto Fund**: Has capital, wants yield from infrastructure
+**Operator C - Crypto Fund**: Has capital, wants to run infrastructure for query revenue
 **Operator D - Independent**: Technical expert, wants to run nodes for profit
 
 Each operator:

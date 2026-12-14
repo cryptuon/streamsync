@@ -2,16 +2,19 @@
 
 Query pricing tiers and cost structure.
 
+!!! note "Draft"
+    Pricing is a draft and nothing is live. Prices are quoted in SOL; the earlier $STRM token design and its holder fee discounts have been withdrawn (see [the notice](strm-token.md)).
+
 ---
 
 ## Pricing Tiers
 
-| Tier | Requests/Month | STRM/Request | SOL/Request | Features |
-|------|----------------|--------------|-------------|----------|
-| **Free** | 1,000 | 0 | 0 | Basic queries |
-| **Basic** | 50,000 | 0.001 | 0.00001 | + History, Webhooks |
-| **Pro** | 1,000,000 | 0.0008 | 0.000008 | + Analytics, Priority |
-| **Enterprise** | Unlimited | 0.0005 | 0.000005 | + SLA, Dedicated support |
+| Tier | Requests/Month | SOL/Request | Features |
+|------|----------------|-------------|----------|
+| **Free** | 1,000 | 0 | Basic queries |
+| **Basic** | 50,000 | 0.00001 | + History, Webhooks |
+| **Pro** | 1,000,000 | 0.000008 | + Analytics, Priority |
+| **Enterprise** | Unlimited | 0.000005 | + SLA, Dedicated support |
 
 ---
 
@@ -19,20 +22,17 @@ Query pricing tiers and cost structure.
 
 ### Accepted Tokens
 
-| Token | Fee Modifier | Best For |
-|-------|--------------|----------|
-| **STRM** | 1.0x (base) | Lowest cost |
-| **SOL** | 1.05x (+5%) | Convenience |
-| **USDC** | 1.10x (+10%) | Predictable costs |
-| **Other SPL** | 1.15x (+15%) | Custom integrations |
+| Token | Best For |
+|-------|----------|
+| **SOL** | Convenience |
+| **USDC** | Predictable costs |
 
 ### Payment Flow
 
 ```mermaid
 graph LR
-    U[User] -->|Pay with SOL| G[Gateway]
-    G -->|Convert| J[Jupiter]
-    J -->|STRM| N[Network]
+    U[User] -->|Pay with SOL or USDC| G[Gateway]
+    G --> N[Network]
     N -->|Query| R[Result]
 ```
 
@@ -78,18 +78,17 @@ graph LR
 
 ```
 Query: get_account
-Payment: STRM
+Payment: SOL
 Tier: Pro
 Size: 2 KB
 SLA: Best effort
 
-Base cost:     0.0008 STRM
+Base cost:     0.000008 SOL
 Complexity:    × 1.2
 Size:          × 1.0
 SLA:           × 1.0
-Payment:       × 1.0
 ─────────────────────
-Total:         0.00096 STRM
+Total:         0.0000096 SOL
 ```
 
 ### Example 2: Premium Query
@@ -101,13 +100,12 @@ Tier: Basic
 Size: 50 KB
 SLA: < 10ms
 
-Base cost:     0.001 STRM
+Base cost:     0.00001 SOL
 Complexity:    × 2.0
 Size:          × 1.5
 SLA:           × 1.5
-Payment:       × 1.05
 ─────────────────────
-Total:         0.004725 STRM (~0.0000473 SOL)
+Total:         0.000045 SOL
 ```
 
 ---
@@ -156,7 +154,7 @@ streamsync account upgrade pro
 
 ```bash
 streamsync enterprise contact \
-  --email sales@yourcompany.com \
+  --email ops@example.com \
   --volume 100000000  # 100M queries/month
 ```
 
@@ -220,11 +218,10 @@ streamsync usage export --format csv
 
 ### Tips
 
-1. **Use STRM** - Save 5-15% vs other tokens
-2. **Batch queries** - Combine related lookups
-3. **Cache results** - Don't repeat queries
-4. **Right-size SLA** - Don't pay for latency you don't need
-5. **Choose right tier** - Higher tiers have lower per-query cost
+1. **Batch queries** - Combine related lookups
+2. **Cache results** - Don't repeat queries
+3. **Right-size SLA** - Don't pay for latency you don't need
+4. **Choose right tier** - Higher tiers have lower per-query cost
 
 ### Volume Discounts
 

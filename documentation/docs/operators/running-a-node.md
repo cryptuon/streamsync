@@ -12,7 +12,7 @@ Complete guide to operating a StreamSync node.
 | **RAM** | 32 GB | 128 GB |
 | **Storage** | 500 GB SSD | 4 TB NVMe |
 | **Network** | 100 Mbps | 10 Gbps |
-| **Stake** | 10,000 STRM | 50,000+ STRM |
+| **Bond** | Design idea; size for the community to decide | - |
 
 ---
 
@@ -30,8 +30,7 @@ cargo build --release
 # 3. Configure (edit node.toml)
 vim node.toml
 
-# 4. Stake tokens
-streamsync stake 10000
+# 4. Operator bond (design idea, not live; see tokenomics/staking.md)
 
 # 5. Run
 ./target/release/streamsync run --config node.toml

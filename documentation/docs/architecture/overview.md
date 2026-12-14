@@ -30,7 +30,7 @@ graph TB
 
     subgraph "Solana"
         RPC[RPC Nodes]
-        SM[$STRM Program]
+        SM[Settlement Program]
     end
 
     C1 --> R

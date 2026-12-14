@@ -6,6 +6,9 @@ Technical whitepaper for StreamSync.
 
 ## Download
 
+!!! note "Updated December 2026"
+    The earlier edition of the whitepaper contained a token design that has been withdrawn (see [the notice](../tokenomics/strm-token.md)). The PDF now holds a short notice until it is rebuilt from the revised LaTeX source.
+
 [:material-download: Download PDF](../assets/streamsync-whitepaper.pdf){ .md-button .md-button--primary }
 
 ---
@@ -21,7 +24,7 @@ StreamSync introduces a decentralized indexing network for Solana that delivers 
 1. **Introduction** - The problem with centralized indexing
 2. **Economic Decentralization** - Why economics matter more than geography
 3. **Racing Competition** - How nodes compete for rewards
-4. **Token Economics** - $STRM token model
+4. **Token Economics** - withdrawn; payments and fee split only
 5. **Architecture** - System design
 6. **Performance Guarantees** - SLA enforcement
 7. **Security** - Threat model and mitigations
@@ -54,9 +57,9 @@ Queries are distributed across nodes using consistent hashing, with results aggr
 ```bibtex
 @techreport{streamsync2024,
   title={StreamSync: A Decentralized Indexing Network for Solana},
-  author={StreamSync Team},
-  year={2024},
-  institution={StreamSync Foundation}
+  author={{Cryptuon Research}},
+  year={2026},
+  institution={Cryptuon Research (community project)}
 }
 ```
 

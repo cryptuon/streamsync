@@ -4,20 +4,22 @@ Development timeline and milestones.
 
 ---
 
-## Current Status: Phase 1 Complete
+## Current Status: Pre-devnet
 
-All core systems implemented and tested with 193+ passing tests.
+The coordination libraries (gossip, sharding, consensus, racing) are implemented and unit-tested (about 200 tests). The data path and money path are not yet wired to Solana: ingestion is a stub, distributed shard execution and settlement are simulated, and the latency target has not been measured end to end. The earlier $STRM token design has been withdrawn ([notice](../tokenomics/strm-token.md)).
 
 ---
 
-## Completed
+## Phase 1: Core Development
 
-### Phase 1: Core Development
+### Status
 
-- [x] **Core Libraries** - networking, sharding, distributed-duckdb
-- [x] **$STRM Token Program** - Anchor-based Solana program
-- [x] **Payment Gateway** - SOL, STRM, USDC support
-- [x] **Settlement Engine** - Batch reward processing
+- [x] **Core Libraries** - networking, sharding, consensus
+- [ ] **Solana ingestion** - `solana-indexer` is a stub
+- [ ] **Distributed DuckDB** - planner and coordinator only; shard execution simulated
+- [ ] **Settlement/bond program** - draft Anchor program; not built in CI, never deployed, admin-only slashing
+- [ ] **Payment Gateway** - partial; SOL and USDC, in-memory state only
+- [ ] **Settlement Engine** - simulated; on-chain batch submission not implemented
 - [x] **Racing Competition** - Parallel query execution
 - [x] **Node Specializations** - 4 node types
 - [x] **Gossip Protocol** - Push/Pull/Heartbeat
@@ -29,8 +31,8 @@ All core systems implemented and tested with 193+ passing tests.
 
 ### Phase 2: Network Launch
 
-- [ ] **Devnet Deployment** - Deploy token program to Solana devnet
-- [ ] **Testnet Launch** - Public testnet with test tokens
+- [ ] **Devnet Deployment** - Deploy the reviewed settlement program to Solana devnet
+- [ ] **Testnet Launch** - Public testnet
 - [ ] **Security Audit** - Smart contract and protocol audit
 - [ ] **Founding Operators** - Recruit 4-5 initial operators
 - [ ] **Documentation** - Complete user and operator guides
@@ -39,19 +41,17 @@ All core systems implemented and tested with 193+ passing tests.
 
 ## Planned
 
-### Phase 3: Mainnet (Q2 2025)
+### Phase 3: Mainnet
 
-- [ ] **Mainnet Deployment** - Launch on Solana mainnet
-- [ ] **Token Launch** - $STRM token generation event
+- [ ] **Mainnet Deployment** - only once the community reaches consensus that the network is ready
 - [ ] **Operator Onboarding** - Open registration
 - [ ] **SDK Release** - TypeScript, Rust, Python SDKs
 
-### Phase 4: Growth (Q3-Q4 2025)
+### Phase 4: Growth
 
 - [ ] **Geographic Expansion** - Multi-region coverage
 - [ ] **Advanced Features** - Webhooks, streaming
-- [ ] **Governance Launch** - DAO voting
-- [ ] **Stake Delegation** - Non-operator staking
+- [ ] **Governance** - DAO formed as the community grows
 
 ### Phase 5: Ecosystem (2026+)
 

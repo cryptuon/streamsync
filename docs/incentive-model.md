@@ -2,7 +2,7 @@
 
 How to align individual node incentives with network-wide performance goals while ensuring long-term sustainability.
 
-> **See also**: [Token Economics](token-economics.md) for complete $STRM token details, staking, and smart contract architecture.
+> **Token design withdrawn (December 2026)**: the earlier $STRM token design has been withdrawn; see [token-economics.md](token-economics.md). Operators are paid out of query fees for verified work. Operator bonds (stake that can be slashed) remain a design idea, with no holder returns.
 
 ## Core Principle: Performance-Based Economics
 
@@ -13,17 +13,15 @@ Unlike traditional blockchain networks that reward consensus participation, this
 - **Efficiency**: Better cache hit ratios and resource utilization earn more
 - **Reliability**: Consistent uptime and performance earn reputation bonuses
 
-## $STRM Token Economic Model
+## Payment Model
 
-### Payment Token: $STRM
-Used for query payments and network operations:
+### Query Payments
+Queries are paid for in SOL or USDC:
 
 ```rust
 pub enum PaymentToken {
-    STRM,           // Native token - lowest fees
     SOL,            // Solana native - convenient
     USDC,           // Stablecoin - predictable costs
-    SPL(String),    // Custom SPL tokens
 }
 
 pub struct RequestCost {
@@ -359,8 +357,8 @@ pub enum ValueAddedService {
 
 ## Economic Governance
 
-### Token Holder Voting
-Major economic parameters controlled by token holders:
+### Community Governance
+Major economic parameters are for the community to decide, through public RFCs and, once it is formed, the DAO:
 
 ```rust
 pub struct EconomicGovernanceProposal {

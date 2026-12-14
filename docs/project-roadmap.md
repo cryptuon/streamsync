@@ -4,7 +4,9 @@ A practical timeline for building and launching an economically decentralized So
 
 ---
 
-## Current Development Status (Last Updated: January 2026)
+## Current Development Status
+
+> **Updated December 2026.** For the current, honest component status see the [README](../README.md#project-status): StreamSync is pre-devnet, `solana-indexer` is a stub, `distributed-duckdb` shard execution is simulated, and settlement is simulated. The earlier $STRM token design has been withdrawn (see [token-economics.md](token-economics.md)); whether StreamSync ever has a token is for the community to decide by consensus. The tables below are kept as historical notes.
 
 ### Core Libraries - Phase 1 Progress
 
@@ -23,9 +25,9 @@ A practical timeline for building and launching an economically decentralized So
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| **$STRM Token Program** | ✅ Complete | Anchor-based Solana program with stake, unstake, claim, settle instructions |
-| **Payment Gateway** | ✅ Complete | Solana and Stripe payment verification |
-| **Settlement Engine** | ✅ Complete | Batch micro-transaction settlement |
+| **Settlement/bond program (`programs/strm-token`)** | Draft | Not in the workspace, not built in CI, never deployed, unaudited; admin-only slashing |
+| **Payment Gateway** | Partial | Solana and Stripe payment verification; in-memory state only |
+| **Settlement Engine** | Simulated | On-chain batch submission not implemented |
 | **Racing Competition** | ✅ Complete | Parallel query execution with reward distribution |
 | **Node Specializations** | ✅ Complete | SpeedRunner, ReconstructionSpec, CacheOptimizer, ArchiveNode |
 | **Query Router** | ✅ Complete | Geographic, load-based, and broadcast routing strategies |
@@ -249,7 +251,7 @@ byzantine_node_tolerance: up_to_33%
 ```rust
 pub struct FoundingOperator {
     // Investment commitment
-    minimum_investment: USD(50000), // Hardware + staking
+    hardware_commitment: USD(50000), // Hardware; any bond is for the community to decide
     operational_commitment: Months(12), // Minimum operation period
     performance_standards: PerformanceTarget::SubTenMillisecond,
 
@@ -276,9 +278,9 @@ let founding_cohort = vec![
         commitment: "2 nodes, cache optimization specialization",
     },
 
-    // Operator C: Crypto Fund (yield + strategic)
+    // Operator C: Crypto Fund
     FoundingOperator {
-        profile: "Investment fund seeking infrastructure yield",
+        profile: "Fund that wants to run infrastructure for query revenue",
         strengths: vec!["Capital", "Strategic connections", "Growth focus"],
         commitment: "2 nodes, reconstruction specialization",
     },
@@ -421,7 +423,7 @@ pub struct MainnetReadiness {
     // Technical readiness
     security_audit: SecurityAuditResults { status: "Passed", issues: 0 },
     performance_validation: PerformanceReport { p99_latency: "8ms", success_rate: "99.95%" },
-    economic_modeling: EconomicProjections { operator_roi: "25%", customer_savings: "40%" },
+    economic_modeling: EconomicModelReview { community_reviewed: true },
 
     // Operational readiness
     operator_training: OperatorTrainingComplete,
@@ -429,7 +431,7 @@ pub struct MainnetReadiness {
     incident_response: IncidentResponseProcedures,
 
     // Legal and compliance
-    token_compliance: TokenComplianceReview,
+    community_consensus: MainnetConsensusReached, // no mainnet without community consensus
     operator_agreements: OperatorAgreementsExecuted,
     customer_terms: CustomerTermsFinalized,
 }
@@ -495,10 +497,10 @@ pub struct MarketStrategy {
 #### Governance Transition
 ```rust
 pub struct GovernanceEvolution {
-    // Month 13-15: Token holder governance
+    // Month 13-15: Community governance
     governance_transition: GovernanceTransition {
-        founding_team_control: "Reduced to 20%",
-        token_holder_voting: "Expanded to all network parameters",
+        community_governance: "DAO formed as the community grows",
+        parameter_changes: "Public RFCs, then DAO votes",
         operator_representation: "Direct voting rights",
         customer_advocacy: "Formal feedback mechanisms",
     },

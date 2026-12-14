@@ -118,44 +118,6 @@ docker run -d \
 
 ---
 
-## Option 3: Stake STRM (Token Holders)
-
-### Get STRM Tokens
-
-STRM is available on:
-
-- Jupiter (Solana DEX)
-- Raydium
-- Orca
-
-### Stake Tokens
-
-```bash
-# Install Solana CLI if needed
-sh -c "$(curl -sSfL https://release.solana.com/stable/install)"
-
-# Stake 10,000 STRM (minimum)
-streamsync stake 10000 --node-pubkey <NODE_PUBKEY>
-
-# Check staking status
-streamsync stake status --wallet <YOUR_WALLET>
-
-# View pending rewards
-streamsync rewards pending
-```
-
-### Unstake Tokens
-
-```bash
-# Begin unstaking (7-day cooldown)
-streamsync unstake 5000
-
-# After cooldown, withdraw
-streamsync withdraw
-```
-
----
-
 ## Next Steps
 
 <div class="grid cards" markdown>
@@ -184,13 +146,13 @@ streamsync withdraw
 
     [:octicons-arrow-right-24: Operator Guide](../operators/running-a-node.md)
 
--   :material-currency-usd:{ .lg .middle } __Token Economics__
+-   :material-currency-usd:{ .lg .middle } __Network Economics__
 
     ---
 
-    Understand STRM tokenomics
+    How operators are paid for verified work
 
-    [:octicons-arrow-right-24: Tokenomics](../tokenomics/strm-token.md)
+    [:octicons-arrow-right-24: Operator Rewards](../tokenomics/rewards.md)
 
 </div>
 

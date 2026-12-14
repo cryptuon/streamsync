@@ -84,16 +84,6 @@ Get started with StreamSync in minutes:
     ./target/release/streamsync run
     ```
 
-=== "Stake STRM"
-
-    ```bash
-    # Stake tokens to become a node operator
-    streamsync stake 10000 --node-pubkey <YOUR_NODE>
-
-    # Check staking status
-    streamsync stake status
-    ```
-
 [:octicons-arrow-right-24: Full getting started guide](getting-started/quickstart.md)
 
 ---
@@ -141,22 +131,12 @@ sequenceDiagram
 | **Average Latency** | < 8ms |
 | **Active Nodes** | Coming soon |
 | **Daily Queries** | Coming soon |
-| **Total Staked** | Coming soon |
 
 ---
 
-## Token Economics
+## Token
 
-The **$STRM** token powers the StreamSync network:
-
-| Property | Value |
-|----------|-------|
-| **Total Supply** | 1,000,000,000 STRM |
-| **Minimum Stake** | 10,000 STRM |
-| **Node Revenue** | 50% of query fees |
-| **Racing Winner** | 70% of query payment |
-
-[:octicons-arrow-right-24: Full tokenomics](tokenomics/strm-token.md)
+The earlier $STRM token design has been withdrawn. There is no StreamSync token; whether there ever is one is for the community to decide by consensus. [Read the notice](tokenomics/strm-token.md).
 
 ---
 
@@ -192,7 +172,7 @@ The **$STRM** token powers the StreamSync network:
 
     ---
 
-    Join the network and earn STRM by serving queries.
+    Serve queries and get paid for verified work.
 
     [:octicons-arrow-right-24: Operator Guide](operators/running-a-node.md)
 

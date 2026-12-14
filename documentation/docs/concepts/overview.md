@@ -137,14 +137,9 @@ sequenceDiagram
 ```mermaid
 graph LR
     C[Customer] -->|Pay Query Fee| P[Payment Pool]
-    P -->|50%| N[Node Operators]
-    P -->|20%| T[Treasury]
-    P -->|20%| D[Data Providers]
-    P -->|10%| G[Governance]
-
-    N -->|70%| W[Race Winner]
-    N -->|15%| V1[Verifier 1]
-    N -->|15%| V2[Verifier 2]
+    P -->|70%| W[Race Winner]
+    P -->|15%| V1[Verifier 1]
+    P -->|15%| V2[Verifier 2]
 ```
 
 ---
@@ -154,25 +149,24 @@ graph LR
 ### Customers
 
 - Query Solana data with performance guarantees
-- Pay per query with STRM, SOL, or USDC
+- Pay per query with SOL or USDC
 - Get refunds when SLA is missed
 
 ### Node Operators
 
 - Run specialized nodes serving queries
-- Earn STRM by winning races
-- Stake STRM as collateral (min 10,000)
+- Get paid for winning and verifying races
+- Post a bond as collateral (design idea; size for the community to decide)
 
-### Token Holders
+### Community
 
-- Stake STRM to earn governance rewards (10% of fees)
-- Vote on protocol parameters
-- Delegate to operators
+- Decides protocol parameters by consensus through public RFCs, and through a DAO once it is formed
+- There is no token today; the earlier $STRM design has been withdrawn ([notice](../tokenomics/strm-token.md))
 
 ### Data Providers
 
 - Provide Solana RPC access
-- Earn 20% of query fees
+- Share of query fees to be decided by the community (design open)
 - Enable network data access
 
 ---

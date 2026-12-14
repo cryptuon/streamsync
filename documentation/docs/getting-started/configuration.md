@@ -140,10 +140,10 @@ stake_account = "YOUR_STAKE_ACCOUNT_PUBKEY"
 # Address to receive rewards
 reward_address = "YOUR_REWARD_WALLET_PUBKEY"
 
-# Minimum query fee to accept (in STRM lamports)
+# Minimum query fee to accept (in lamports)
 min_query_fee = 1000
 
-# Auto-claim rewards threshold (in STRM)
+# Auto-claim rewards threshold
 auto_claim_threshold = 100.0
 
 # -----------------------------------------------------------------------------
@@ -364,5 +364,5 @@ Validate your configuration:
 ## Next Steps
 
 - [Run your node](../operators/running-a-node.md)
-- [Stake STRM tokens](../tokenomics/staking.md)
+- [Operator staking (design idea)](../tokenomics/staking.md)
 - [Monitor performance](../operators/monitoring.md)

@@ -20,7 +20,7 @@ Frequently asked questions about StreamSync.
 ## For Users
 
 ??? question "How do I pay for queries?"
-    You can pay with STRM (lowest fees), SOL, or USDC. Payments are handled automatically through the network.
+    You can pay with SOL or USDC. Payments are handled automatically through the network.
 
 ??? question "Is there a free tier?"
     Yes! 1,000 free queries per month to get started.
@@ -40,13 +40,13 @@ Frequently asked questions about StreamSync.
 ## For Node Operators
 
 ??? question "How much can I earn?"
-    Earnings depend on your performance, stake, and network demand. Top operators can earn significant rewards. See [Rewards](../tokenomics/rewards.md) for projections.
+    Nothing is live yet. In the design, operators are paid only for verified work (winning or verifying query races), so earnings would depend on performance and real query demand. See [Operator Rewards](../tokenomics/rewards.md). There are no earnings projections.
 
 ??? question "What hardware do I need?"
     Minimum: 8 cores, 32GB RAM, 500GB SSD. Recommended: 32+ cores, 128GB RAM, 4TB NVMe. See [Running a Node](../operators/running-a-node.md).
 
 ??? question "How much stake is required?"
-    Minimum 10,000 STRM. Higher stakes improve your selection probability and provide reward multipliers.
+    Operator bonds are a design idea, not live. The bond size and what it is denominated in are for the community to decide. See [Operator Staking](../tokenomics/staking.md).
 
 ??? question "What happens if my node goes down?"
     Short outages (<1 hour) result in minor reputation impact. Extended outages may result in slashing. Use monitoring and redundancy.
@@ -56,16 +56,13 @@ Frequently asked questions about StreamSync.
 ## Token & Economics
 
 ??? question "What is $STRM?"
-    STRM is the native utility token for the StreamSync network. It's used for payments, staking, and governance.
+    The earlier $STRM token design has been withdrawn. There is no StreamSync token, and it is not available on any exchange. Whether StreamSync ever has a token is for the community to decide by consensus, once it is ready for mainnet. See [the notice](../tokenomics/strm-token.md).
 
-??? question "Where can I buy STRM?"
-    STRM is available on Jupiter, Raydium, and Orca (Solana DEXs).
+??? question "How are query fees distributed?"
+    In the design, 70% of a query fee goes to the node that wins the race and 15% to each of two verifiers.
 
-??? question "How are rewards distributed?"
-    50% to node operators, 20% to treasury, 20% to data providers, 10% to governance stakers.
-
-??? question "What's the unstaking period?"
-    7 days. You can begin unstaking anytime, but tokens are locked during the cooldown.
+??? question "What's the unbonding period for operator bonds?"
+    7 days in the draft program.
 
 ---
 

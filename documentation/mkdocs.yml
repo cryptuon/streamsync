@@ -84,10 +84,9 @@ nav:
       - Economic Decentralization: concepts/economic-decentralization.md
       - Racing Competition: concepts/racing-competition.md
       - Node Specializations: concepts/node-specializations.md
-  - Token Economics:
-      - STRM Token: tokenomics/strm-token.md
-      - Staking: tokenomics/staking.md
-      - Rewards: tokenomics/rewards.md
+  - Network Economics:
+      - Operator Staking: tokenomics/staking.md
+      - Operator Rewards: tokenomics/rewards.md
       - Pricing: tokenomics/pricing.md
   - Architecture:
       - System Overview: architecture/overview.md

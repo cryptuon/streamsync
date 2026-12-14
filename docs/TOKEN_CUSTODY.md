@@ -113,7 +113,6 @@ let signatures = wallet_manager.distribute_node_rewards(rewards).await?;
 
 | Token | Mint Address | Network |
 |-------|--------------|---------|
-| **STRM** | `STRMxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` | Mainnet |
 | **SOL** | `11111111111111111111111111111112` | Native |
 | **USDC** | `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` | Mainnet |
 
@@ -138,7 +137,7 @@ let signatures = wallet_manager.distribute_node_rewards(rewards).await?;
 - No custody of operator funds by StreamSync
 
 ### **Governance Wallet**
-- Controlled by governance token holders
+- Controlled by community governance (a DAO once formed)
 - Time-locked for major protocol changes
 - Transparent voting and execution process
 
@@ -164,7 +163,7 @@ const wallet = await window.solana.connect();
 // Add credits to StreamSync account
 const depositTx = await streamSync.addCredits({
   amount: 100,
-  token: 'STRM',
+  token: 'USDC',
   userWallet: wallet.publicKey
 });
 ```
@@ -190,6 +189,6 @@ const depositTx = await streamSync.addCredits({
 - ✅ **Escrow System**: Smart contract integration ready
 - ✅ **User Integration**: Wallet connection and verification
 - 🔄 **Smart Contracts**: Escrow contracts in development
-- 🔄 **STRM Token**: Token deployment planned
+- ❌ **STRM Token**: The earlier $STRM token design has been withdrawn; there is no StreamSync token (see [token-economics.md](token-economics.md))
 
 The StreamSync custody model ensures that user funds are secure, protocol operations are efficient, and all stakeholders maintain appropriate control over their assets.

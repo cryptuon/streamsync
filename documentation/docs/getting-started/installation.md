@@ -203,7 +203,7 @@ solana config set --url https://api.devnet.solana.com
 
 ## Anchor (For Development)
 
-If developing on the $STRM token program:
+If developing on the draft settlement/bond program (`programs/strm-token`):
 
 ```bash
 # Install Anchor
@@ -272,4 +272,4 @@ After installation:
 
 1. [Configure your node](configuration.md)
 2. [Run the node](../operators/running-a-node.md)
-3. [Stake STRM tokens](../tokenomics/staking.md)
+3. [Operator staking (design idea)](../tokenomics/staking.md)

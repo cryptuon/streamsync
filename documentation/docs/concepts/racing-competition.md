@@ -27,7 +27,7 @@ sequenceDiagram
     participant V1 as Verifier 1
     participant V2 as Verifier 2
 
-    C->>R: Query Request<br/>(max 10ms, 100 STRM)
+    C->>R: Query Request<br/>(max 10ms, 100 units)
 
     Note over R: Select 3-5 racing nodes<br/>based on capability & reputation
 
@@ -53,7 +53,7 @@ sequenceDiagram
 
     R-->>C: Result + Proof
 
-    Note over R: Reward Distribution:<br/>N1: 70 STRM<br/>V1: 15 STRM<br/>V2: 15 STRM
+    Note over R: Reward Distribution:<br/>N1: 70 units<br/>V1: 15 units<br/>V2: 15 units
 ```
 
 ---
@@ -210,11 +210,11 @@ pub async fn verify_result(&self, result: &QueryResult, winner: NodeId)
 
 ### Standard Distribution
 
-| Recipient | Share | Example (100 STRM query) |
+| Recipient | Share | Example (100 units query) |
 |-----------|-------|--------------------------|
-| **Winner** | 70% | 70 STRM |
-| **Verifier 1** | 15% | 15 STRM |
-| **Verifier 2** | 15% | 15 STRM |
+| **Winner** | 70% | 70 units |
+| **Verifier 1** | 15% | 15 units |
+| **Verifier 2** | 15% | 15 units |
 
 ### Performance Bonuses
 
@@ -249,15 +249,15 @@ Rewards are batched for gas efficiency:
 
 ```mermaid
 graph LR
-    Q1[Query 1: 100 STRM] --> B[Settlement Batch]
-    Q2[Query 2: 50 STRM] --> B
-    Q3[Query 3: 200 STRM] --> B
-    Q4[Query 4: 75 STRM] --> B
+    Q1[Query 1: 100 units] --> B[Settlement Batch]
+    Q2[Query 2: 50 units] --> B
+    Q3[Query 3: 200 units] --> B
+    Q4[Query 4: 75 units] --> B
 
     B -->|Every 5 min| S[Solana Transaction]
-    S --> N1[Node A: 285 STRM]
-    S --> N2[Node B: 95 STRM]
-    S --> N3[Node C: 45 STRM]
+    S --> N1[Node A: 285 units]
+    S --> N2[Node B: 95 units]
+    S --> N3[Node C: 45 units]
 ```
 
 ### Why Batch?

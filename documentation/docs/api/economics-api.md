@@ -105,7 +105,7 @@ POST /economics/pricing/calculate
   "queryType": "get_account",
   "tier": "pro",
   "sla": "10ms",
-  "paymentToken": "STRM"
+  "paymentToken": "USDC"
 }
 ```
 

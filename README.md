@@ -34,7 +34,7 @@ not a marketing promise. That is exactly the gap StreamSync fills:
   state, transaction traces, and analytical SQL (design target: sub-10ms at the gateway;
   benchmark in progress).
 - **Verifiable reads** — every answer is raced across independent operators and confirmed by
-  verifiers; wrong results are slashed from staked $STRM. Correctness is collateralized.
+  verifiers; in the design, wrong results are slashed from operator bonds. Correctness is collateralized.
 - **DePIN economics** — operators run on commodity hardware and compete for query revenue.
   No StreamSync-owned datacenter, no single throat to choke, no vendor lock-in.
 - **Solana-native settlement** — coordination and payment settle on Solana in 5-minute
@@ -97,15 +97,13 @@ True decentralization isn't about where servers are located - it's about **who c
 - **Market-driven pricing** prevents vendor lock-in
 - **Protocol-level guarantees** ensure access cannot be restricted
 
-### $STRM Token Economics
-- **$STRM token** for network access and staking
-- **Payment options**: STRM, SOL, USDC, or custom SPL tokens
-- **Revenue split**: 50% nodes, 20% treasury, 20% data providers, 10% governance
+### Network Economics (design)
+- **Payment options**: SOL or USDC per query
 - **Racing rewards**: 70% winner, 15% each verifier
 - **Batched settlement** every 5 minutes on Solana
-- **Staking required**: 10,000 STRM minimum, 7-day cooldown
+- **Operator bonds**: collateral that can be slashed for wrong results, with a 7-day unbonding cooldown (design idea; no holder returns)
 
-> **Full details**: [Token Economics](docs/token-economics.md)
+> **Token**: the earlier $STRM token design has been withdrawn. There is no StreamSync token; whether there ever is one is for the community to decide by consensus. See [docs/token-economics.md](docs/token-economics.md).
 
 ### Customer Value Proposition
 - **Pay only for performance delivered** (design): miss the latency target, no charge
@@ -126,7 +124,7 @@ True decentralization isn't about where servers are located - it's about **who c
 - **Open operator onboarding** with staking requirements
 - **Geographic distribution** across regions and providers
 - **Advanced specializations** and performance tiers
-- **Governance transition** to token holder voting
+- **Governance** by the community, through a DAO once it is formed
 
 ### Phase 3: Ecosystem Maturity (Month 18+)
 - **Permissionless participation** with automated admission
@@ -159,7 +157,7 @@ Visit http://localhost:8000 to browse the documentation.
 |-------|------|
 | **Why Economic Decentralization** | [docs/why-economic-decentralization.md](docs/why-economic-decentralization.md) |
 | **Performance Guarantees** | [docs/performance-guarantees.md](docs/performance-guarantees.md) |
-| **Token Economics** | [docs/token-economics.md](docs/token-economics.md) |
+| **Token design (withdrawn)** | [docs/token-economics.md](docs/token-economics.md) |
 | **Network Economics** | [docs/network-economics.md](docs/network-economics.md) |
 | **Incentive Model** | [docs/incentive-model.md](docs/incentive-model.md) |
 | **Architecture Overview** | [docs/architecture-overview.md](docs/architecture-overview.md) |
@@ -185,7 +183,7 @@ Solana. Honest status by component:
 | Solana ingestion (`solana-indexer`) | **Stub** | `get_block` returns placeholder blocks; no real block or account ingestion yet |
 | Distributed SQL (`distributed-duckdb`) | **Partial** | Planner and coordinator only; DuckDB not linked, shard execution simulated |
 | Compressed-account recovery (`zk-reconstruction`) | Experimental | Pattern, Merkle and constraint-solving strategies; despite the name, no zero-knowledge proof system |
-| $STRM token program (`programs/strm-token`) | Draft | Anchor 0.30, not in the Cargo workspace, not built in CI, never deployed, unaudited |
+| Settlement/bond program (`programs/strm-token`) | Draft | Anchor 0.30, not in the Cargo workspace, not built in CI, never deployed, unaudited; slashing is admin-only. The token design it was written for has been withdrawn |
 | Payment gateway (`src/gateway.rs`) | Partial | Solana and Stripe payment checks; in-memory state only |
 | Settlement engine (`src/settlement.rs`) | **Simulated** | On-chain batch submission not implemented |
 | Latency SLA (sub-10ms target) | **Not measured** | No end-to-end benchmark yet |
@@ -232,7 +230,7 @@ cargo test --workspace
 - [ ] Real Solana ingestion in `solana-indexer`
 - [ ] DuckDB-backed shard execution in `distributed-duckdb`
 - [ ] Reproducible end-to-end latency benchmark (the sub-10ms target)
-- [ ] $STRM program: fix review findings, upgrade Anchor, build and test in CI
+- [ ] `programs/strm-token`: fix review findings (including admin-only slashing), upgrade Anchor, build and test in CI
 - [ ] Deploy to Solana devnet
 - [ ] Recruit founding operators
 - [ ] Launch testnet for validation

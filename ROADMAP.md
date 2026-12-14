@@ -24,43 +24,59 @@ rather than a marketing promise.
 
 ## Where we are
 
-Phase 1 is code-complete and tested. The workspace ships nine Rust crates
-(`networking-core`, `sharding-core`, `distributed-duckdb`, `idl-sync`,
-`zk-reconstruction`, `storage-core`, `solana-indexer`, `program-parser`,
-`consensus-core`) plus the node binary. The on-chain side is Anchor-based: the
-$STRM token program, payment gateway, settlement engine, and racing-competition
-contract. Core-library tests pass at 193+.
+StreamSync is **pre-devnet** (see the status table in the [README](README.md#project-status)).
+The coordination libraries (gossip, sharding, consensus, racing) are implemented
+and unit-tested; the data path and money path are not yet wired to Solana:
 
-What is *not* yet done is the hard part of turning working code into a live
-network: an on-chain deployment, real operators on real hardware, and the
-operational machinery that makes an SLA trustworthy in production.
+- `solana-indexer` is a stub: no real block or account ingestion yet.
+- `distributed-duckdb` is partial: DuckDB is not linked and shard execution is simulated.
+- The settlement engine is simulated: on-chain batch submission is not implemented.
+- The payment gateway is partial, with in-memory state only.
+- The `programs/strm-token` Anchor program is a draft: not in the Cargo workspace,
+  not built in CI, never deployed, unaudited, and its slashing is admin-only.
+- The sub-10ms latency target has not been measured end to end.
+
+`cargo test --workspace` runs about 200 unit and integration tests across the crates.
+
+What is *not* yet done is the hard part: real ingestion and query execution,
+an on-chain deployment, real operators on real hardware, and the operational
+machinery that makes an SLA trustworthy in production.
+
+**Token.** The earlier $STRM token design has been withdrawn. It included allocations
+and sales that the Cryptuon Research community rules out. Whether StreamSync ever has
+a token is for the community to decide by consensus, once it is ready for mainnet. Any
+token would be earned through contribution or protocol work and never sold, with no
+team, advisor or investor allocation, and the maintainer bound by the same rules as
+every contributor. Cryptuon Research is community-driven, with no company or legal
+entity behind it; a DAO will be formed as the community grows.
 
 ## Milestones
 
 ### M1 — Devnet coordination (near term)
-- Deploy the $STRM token, payment gateway, settlement, and racing contracts to Solana **devnet**.
+- Wire real Solana ingestion and DuckDB-backed shard execution.
+- Fix the review findings in the draft settlement/bond program (including admin-only slashing), build it in CI, and deploy the payment, settlement and racing contracts to Solana **devnet**.
 - Stand up a reference multi-node cluster across two or three operator profiles.
 - Publish a public gateway endpoint and a getting-started path for early integrators.
 - Wire end-to-end telemetry: per-query latency, win/verify accounting, settlement traces.
 
 ### M2 — Founding operator cohort (near–mid term)
 - Recruit 4–5 independent operators running 2–3 nodes each, spanning the four specializations.
-- Exercise staking, slashing, and reputation scoring under real, adversarial conditions.
+- Exercise operator bonds, evidence-based slashing, and reputation scoring under real, adversarial conditions.
 - Harden the gossip mesh and hash-ring rebalancing under operator churn.
 - Validate the sub-10ms SLA at a customer-facing gateway across multiple regions.
 
 ### M3 — Public testnet (mid term)
-- Open operator onboarding with staking requirements and automated admission checks.
+- Open operator onboarding with bond requirements and automated admission checks.
 - Run sustained load with agent-style and dApp-style query mixes.
 - Publish honest benchmarks vs. centralized RPC/indexers under identical workloads.
 - Freeze v1 economic parameters (revenue split, cooldown, slashing curve) after testnet data.
 
 ### M4 — Mainnet + agent-native surfaces (later)
-- Mainnet deployment of contracts and settlement.
+- Mainnet deployment of contracts and settlement, only once the community reaches consensus that the network is ready.
 - Permissionless participation with automated admission.
 - Agent-facing conveniences: signed/attestable query responses for verifiable AI and
   autonomous settlement, batched read endpoints for high-frequency agent loops.
-- Governance transition toward token-holder voting on parameters.
+- Governance of protocol parameters by the community, through the DAO once it is formed.
 
 ## Cheapest path to production
 
@@ -68,7 +84,7 @@ StreamSync is deliberately cheap to run because it **coordinates on Solana and
 pushes the actual work to operators on commodity hardware**. There is no
 StreamSync-owned datacenter to fund — the network's cost floor is a handful of
 VPS or bare-metal boxes plus Solana transaction fees. The recommended minimum to
-get from "code-complete" to "live, useful network" is below.
+get from "pre-devnet" to "live, useful network" is below.
 
 ### Recommended operator infra tiers
 
@@ -80,7 +96,7 @@ get from "code-complete" to "live, useful network" is below.
 | **Archive node** | archive | 4–8 vCPU / 32 GB RAM / multi-TB storage | ~$40–100 + storage | Bare-metal or storage-optimized VPS; deep historical shards and backfills. |
 
 Guidance: **start on VPS, graduate hot roles to bare-metal only when the race
-math justifies it.** A single operator can run one entry node profitably; the
+math justifies it.** A single operator can run one entry node; the
 network only needs a handful of operators to be useful. Coordination and
 settlement run against **Solana mainnet** (devnet for M1) — batched every five
 minutes so on-chain fees stay a rounding error rather than a per-query tax.
@@ -108,7 +124,7 @@ can carry production traffic:
   integrators can trust the numbers without running their own probes.
 
 Delivering that checklist across M1–M3 is what turns StreamSync from
-code-complete into production-viable.
+pre-devnet into production-viable.
 
 ## Contributing
 

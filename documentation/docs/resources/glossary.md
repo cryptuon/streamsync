@@ -70,14 +70,14 @@ Key terms and definitions.
 **Speed Runner**
 : Node specialization optimized for lowest latency queries.
 
-**Stake**
-: STRM tokens locked by node operators as collateral and to earn query routing priority.
+**Stake (operator bond)**
+: Collateral posted by node operators that can be slashed for wrong results and that affects query routing priority. A design idea, not live; it earns no return.
 
 **STRM**
-: Native utility token of the StreamSync network, used for payments, staking, and governance.
+: The name of an earlier token design that has been withdrawn. There is no StreamSync token. See [the notice](../tokenomics/strm-token.md).
 
 **Treasury**
-: Protocol fund receiving 20% of query fees, controlled by governance.
+: A community fund for audits, grants and bounties, if the community decides to create one. Not live.
 
 **Verifier**
 : Node that confirms the correctness of a race winner's response, earning 15% of the query fee.

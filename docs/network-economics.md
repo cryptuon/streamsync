@@ -2,39 +2,38 @@
 
 How competitive markets and economic incentives create better performance at fair prices while eliminating vendor lock-in.
 
-> **See also**: [Token Economics](token-economics.md) for complete $STRM token details, staking requirements, and smart contract architecture.
+> **Token design withdrawn (December 2026)**: the earlier $STRM token design has been withdrawn; see [token-economics.md](token-economics.md). This page describes how operators would be paid out of query fees for verified work. Operator bonds remain a design idea for securing the network; they carry no holder returns, and there are no return targets or projections.
 
 ## Economic Model Overview
 
-### $STRM Token System
+### Payments and Fee Split
 ```rust
 pub enum PaymentToken {
-    STRM,           // Native token - lowest fees
     SOL,            // Solana native - convenient
     USDC,           // Stablecoin - predictable costs
-    SPL(String),    // Custom SPL tokens
 }
 
-pub struct RevenueSharing {
-    treasury_percentage: 0.20,        // 20% - protocol development
-    node_operator_percentage: 0.50,   // 50% - nodes serving requests
-    data_provider_percentage: 0.20,   // 20% - Solana RPC providers
-    governance_percentage: 0.10,      // 10% - STRM stakers
+// Racing split of each query fee (draft program constants)
+pub struct RacingSplit {
+    winner_percentage: 0.70,          // 70% - first correct response
+    verifier_percentage: 0.15,        // 15% each - two verifiers
 }
+// Any protocol or data-provider share is for the community to decide.
+// There is no share for token holders.
 ```
 
 ### Customer Economic Flow
 ```rust
 impl CustomerEconomics {
     pub async fn customer_journey(&self) -> EconomicFlow {
-        // 1. Customer purchases QUERY tokens with SOL
-        let query_tokens = self.purchase_query_tokens(PaymentMethod::SOL(amount)).await;
+        // 1. Customer prepays query credits with SOL or USDC
+        let query_tokens = self.purchase_query_credits(PaymentMethod::SOL(amount)).await;
 
         // 2. Customer submits queries with performance requirements
         let query_result = self.submit_query(Query {
             data_request: query,
             performance_target: PerformanceTarget::SubTenMillisecond,
-            max_payment: query_tokens.amount(100), // Willing to pay 100 QUERY tokens
+            max_payment: query_tokens.amount(100), // Willing to pay 100 credits
         }).await;
 
         // 3. Network executes query with racing nodes
@@ -173,13 +172,6 @@ pub struct NodeOperatorRevenue {
         cache_optimization: Premium(1.5),    // 1.5x for predictive caching
         edge_latency: Premium(1.3),          // 1.3x for geographic optimization
     },
-
-    // Tertiary revenue: governance participation
-    governance_rewards: GovernanceRevenue {
-        voting_participation: BaseReward(10), // 10 INDEX tokens per vote
-        proposal_creation: BaseReward(100),   // 100 INDEX tokens per accepted proposal
-        network_improvement: VariableReward,  // Based on impact assessment
-    },
 }
 
 impl NodeOperatorRevenue {
@@ -194,7 +186,6 @@ impl NodeOperatorRevenue {
             base_query_revenue: queries_won * average_query_payment,
             performance_bonuses,
             specialization_premiums,
-            governance_rewards: self.calculate_governance_rewards(&node_performance),
             total: self.sum_all_revenue_streams(),
         }
     }
@@ -212,11 +203,10 @@ pub struct NodeOperatorCosts {
         monitoring: MonthlyFixed(50), // $50/month for monitoring tools
     },
 
-    // Token staking requirements
-    staking: StakingCosts {
-        minimum_stake: TokenAmount(10000), // 10,000 INDEX tokens minimum
-        opportunity_cost: StakingYield(5), // 5% APY opportunity cost
-        slashing_risk: RiskPercentage(2),  // 2% max slashing per incident
+    // Operator bond (design idea; size and denomination for the community to decide)
+    bond: BondRequirements {
+        minimum_bond: BondAmount::TBD,
+        slashing_risk: SlashableOnWrongResults,
     },
 
     // Operational costs
@@ -230,8 +220,7 @@ pub struct NodeOperatorCosts {
 impl NodeOperatorCosts {
     pub fn calculate_breakeven_performance(&self) -> BreakevenAnalysis {
         let monthly_fixed_costs = self.infrastructure.monthly_total()
-            + self.operations.monthly_total()
-            + self.staking.monthly_opportunity_cost();
+            + self.operations.monthly_total();
 
         let queries_needed_per_day = monthly_fixed_costs / 30 / self.average_query_profit();
 
@@ -239,7 +228,6 @@ impl NodeOperatorCosts {
             monthly_costs: monthly_fixed_costs,
             queries_needed_daily: queries_needed_per_day,
             minimum_win_rate: self.calculate_minimum_win_rate(),
-            profit_at_scale: self.calculate_profit_projections(),
         }
     }
 }
@@ -337,7 +325,7 @@ pub struct InnovationIncentives {
 
     // Network rewards innovation
     innovation_rewards: InnovationRewards {
-        performance_improvements: GovernanceTokens,
+        performance_improvements: ContributionCredit,
         new_feature_development: CommunityGrants,
         open_source_contributions: ReputationBonus,
         research_and_development: ProtocolTreasuryFunding,
@@ -352,15 +340,14 @@ pub struct InnovationIncentives {
 pub struct RevenueDistribution {
     // Customer payments distributed across network participants
     customer_payments: CustomerPayments {
-        node_operators: Percentage(50),      // 50% to node operators for service
-        protocol_treasury: Percentage(20),   // 20% to protocol development
-        data_providers: Percentage(20),      // 20% to Solana RPC providers
-        governance_rewards: Percentage(10),  // 10% to STRM stakers
+        race_winner: Percentage(70),         // 70% to the node that answers first
+        verifiers: Percentage(30),           // 15% to each of two verifiers
+        // No share for token holders.
     },
 
     // Sustainable economics for all participants
     sustainability_metrics: SustainabilityMetrics {
-        node_operator_roi: TargetRange(15..30), // 15-30% annual ROI target
+        node_operators_cover_costs: PaidForVerifiedWork,
         protocol_funding: SustainableDevelopment,
         customer_value: PositiveROI,            // Customers save money vs alternatives
     },
@@ -374,11 +361,11 @@ impl RevenueDistribution {
         let protocol_funding = self.calculate_protocol_sustainability();
 
         SustainabilityCheck {
-            nodes_profitable: node_profitability > 0.15, // 15% ROI minimum
+            nodes_cover_costs: node_profitability > 0.0,
             customers_benefit: customer_savings > 0.20,   // 20% savings vs centralized
             protocol_funded: protocol_funding.covers_development_costs(),
 
-            overall_sustainable: node_profitability > 0.15
+            overall_sustainable: node_profitability > 0.0
                 && customer_savings > 0.20
                 && protocol_funding.covers_development_costs(),
         }
@@ -422,7 +409,7 @@ pub struct GrowthEconomics {
 
 This economic model creates a **sustainable, competitive marketplace** where:
 - **Customers** get better service at fair prices
-- **Node operators** earn attractive returns for good service
+- **Node operators** are paid for verified work, not for holding anything
 - **The protocol** is self-funding through network fees
 - **Innovation** is driven by competitive pressure
 
