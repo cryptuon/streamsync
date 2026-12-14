@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions (Discussions Q&A)
+    url: https://github.com/cryptuon/streamsync/discussions/categories/q-a
+    about: Ask how something works or how to get started.
+  - name: Report a security vulnerability
+    url: https://github.com/cryptuon/streamsync/security/advisories/new
+    about: Report privately through GitHub private vulnerability reporting. Do not open a public issue.
+  - name: Roadmap board
+    url: https://github.com/orgs/cryptuon/projects/1
+    about: Browse open work across Cryptuon projects.

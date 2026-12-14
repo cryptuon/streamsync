@@ -1,0 +1,33 @@
+name: Bug report
+description: Something in the code or docs does not work as described
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Security problems must not be filed here: use the repository's Security tab (Report a vulnerability) or email contact@cryptuon.com.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Exact commands or a minimal code snippet. For example `cargo test --workspace`.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: "Crate, file or page involved (node, gateway, a core library, the strm-token program, docs)"
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, `rustc --version`, commit SHA, and anything else relevant.
