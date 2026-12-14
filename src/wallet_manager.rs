@@ -192,21 +192,24 @@ impl WalletManager {
         Ok(())
     }
 
-    /// Verify wallet ownership with signature
+    /// Verify wallet ownership: `signature` must be a valid ed25519 signature
+    /// over `message` by the registered external wallet's public key.
+    /// On success the wallet is marked as verified.
     pub async fn verify_wallet_ownership(
         &self,
         user_id: Uuid,
-        _message: &str,
-        _signature: Signature,
+        message: &str,
+        signature: Signature,
     ) -> Result<bool> {
-        let wallets = self.user_wallets.read().await;
+        let mut wallets = self.user_wallets.write().await;
 
-        if let Some(user_wallet) = wallets.get(&user_id) {
-            if let WalletType::External { public_key: _, .. } = &user_wallet.wallet_type {
-                // Verify signature against message and public key
-                // This would use solana_sdk::signature::verify for actual verification
-                // For now, we'll return true as a placeholder
-                return Ok(true);
+        if let Some(user_wallet) = wallets.get_mut(&user_id) {
+            if let WalletType::External { public_key, .. } = &user_wallet.wallet_type {
+                let valid = signature.verify(public_key.as_ref(), message.as_bytes());
+                if valid {
+                    user_wallet.verified = true;
+                }
+                return Ok(valid);
             }
         }
 
@@ -374,15 +377,11 @@ impl WalletManager {
         _token: &PaymentToken,
         _expected_amount: u64,
     ) -> Result<bool> {
-        // Get transaction details from Solana
-        // This would use rpc_client.get_transaction() to verify:
-        // 1. Transaction exists and was successful
-        // 2. Amount matches expected
-        // 3. Destination is StreamSync escrow account
-        // 4. Token type matches
-
-        // Placeholder - return true for demo
-        Ok(true)
+        // Not implemented yet. It must fetch the transaction with
+        // rpc_client.get_transaction() and check that it succeeded, that the
+        // amount and mint match, and that the destination is the StreamSync
+        // escrow account. Until then, fail closed: never credit an unverified deposit.
+        Err(anyhow!("on-chain deposit verification is not implemented yet"))
     }
 
     /// Get wallet configuration
@@ -439,5 +438,62 @@ impl WalletManager {
         // Implementation would mark user wallet as frozen
         // and prevent any outgoing transactions
         Ok(())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solana_sdk::signature::{Keypair, Signer};
+
+    // Note: WalletConfig::default() currently panics on its placeholder
+    // pubkeys, so tests build a config explicitly.
+    fn manager() -> WalletManager {
+        let cold = || WalletType::ColdStorage {
+            public_key: Pubkey::new_unique(),
+            multisig_threshold: 1,
+            authorized_signers: vec![Pubkey::new_unique()],
+        };
+        let config = WalletConfig {
+            treasury_wallet: cold(),
+            rewards_wallet: cold(),
+            recovery_wallet: cold(),
+            token_mints: HashMap::new(),
+        };
+        WalletManager::new(config, "http://127.0.0.1:8899".to_string())
+    }
+
+    #[tokio::test]
+    async fn wallet_ownership_requires_valid_signature() {
+        let wm = manager();
+        let keypair = Keypair::new();
+        let user_id = Uuid::new_v4();
+        wm.register_user_wallet(user_id, keypair.pubkey(), "phantom".to_string()).await.unwrap();
+
+        let message = "streamsync-login:nonce-123";
+        let good = keypair.sign_message(message.as_bytes());
+        let other = Keypair::new().sign_message(message.as_bytes());
+
+        assert!(!wm.verify_wallet_ownership(user_id, message, other).await.unwrap());
+        assert!(!wm.verify_wallet_ownership(user_id, "different message", good).await.unwrap());
+        assert!(!wm.get_user_wallet(&user_id).await.unwrap().verified);
+
+        assert!(wm.verify_wallet_ownership(user_id, message, good).await.unwrap());
+        assert!(wm.get_user_wallet(&user_id).await.unwrap().verified);
+    }
+
+    #[tokio::test]
+    async fn unknown_user_is_not_verified() {
+        let wm = manager();
+        let sig = Keypair::new().sign_message(b"x");
+        assert!(!wm.verify_wallet_ownership(Uuid::new_v4(), "x", sig).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn deposits_fail_closed_until_verification_exists() {
+        let wm = manager();
+        let res = wm
+            .process_deposit(Uuid::new_v4(), 1_000, PaymentToken::USDC, Signature::default())
+            .await;
+        assert!(res.is_err());
     }
 }
