@@ -173,7 +173,7 @@ pub struct PaymentGateway {
     config: GatewayConfig,
     economics: Arc<RwLock<EconomicsManager>>,
     /// Payment proofs (Solana signatures, Stripe intents) already credited.
-    /// In memory only: it does not survive a restart (see the persistence issue).
+    /// In memory only: it does not survive a restart (see #2).
     consumed_payments: RwLock<HashSet<String>>,
 }
 
