@@ -1,7 +1,6 @@
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use sharding_core::{
-    ConsistentHashRing, HashFunctionType, NodeId, ShardConfig, ShardManager,
-};
+use sharding_core::config::HashFunctionType;
+use sharding_core::{ConsistentHashRing, NodeId, ShardConfig, ShardManager};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -127,7 +126,7 @@ fn bench_node_scaling(c: &mut Criterion) {
                 let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
 
                 // Add specified number of nodes
-                for i in 0..*node_count {
+                for i in 0..node_count {
                     let node_id = NodeId::new(format!("node-{}", i));
                     ring.add_node(node_id, 50).unwrap();
                 }
