@@ -1,5 +1,8 @@
 # StreamSync — Decentralized Data Infrastructure for the Agent Economy
 
+[![CI](https://github.com/cryptuon/streamsync/actions/workflows/ci.yml/badge.svg)](https://github.com/cryptuon/streamsync/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/cryptuon/streamsync)](LICENSE)
+
 **[🌐 Site](https://streamsync.cryptuon.com/) · [📚 Docs](https://docs.cryptuon.com/streamsync/) · [🗺️ Roadmap](ROADMAP.md) · [🔬 Cryptuon Research](https://github.com/cryptuon)**
 
 > **Active development.** StreamSync is under active development. APIs,
