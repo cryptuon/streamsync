@@ -23,12 +23,12 @@ uuid = { workspace = true }
 solana-sdk = { workspace = true }
 
 # Math and cryptography for reconstruction
-num-bigint = "0.4"
+num-bigint = "0.5"
 num-traits = "0.2"
-rand = "0.8"
+rand = "0.10"
 
 # Caching
-lru = "0.12"
+lru = "0.19"
 
 # Additional dependencies for compilation
 hex = "0.4"

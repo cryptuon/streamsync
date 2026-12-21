@@ -11,7 +11,7 @@ solana-sdk = { workspace = true }
 # Serialization
 serde = { workspace = true }
 serde_json = { workspace = true }
-bincode = "1.3"
+bincode = "3.0"
 
 # Utilities
 anyhow = { workspace = true }
@@ -25,12 +25,12 @@ dashmap = { workspace = true }
 ahash = { workspace = true }
 
 # SPL Token specific
-spl-token = "7.0"
-spl-associated-token-account = "6.0"
+spl-token = "9.0"
+spl-associated-token-account = "8.0"
 
 # Metaplex specific
 mpl-token-metadata = "5.0"
-mpl-bubblegum = "2.0"
+mpl-bubblegum = "4.0"
 
 # Math for numerical parsing
 num-traits = "0.2"
