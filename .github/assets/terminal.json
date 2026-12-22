@@ -1,0 +1,12 @@
+{
+  "title": "streamsync: what is real today",
+  "cwd": ".",
+  "env": {"CARGO_TARGET_DIR": "/tmp/ss-target", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0"},
+  "setup": {"note": "Run from the repository root: python3 <path-to>/termshow.py .github/assets/terminal.json .github/assets/terminal.svg"},
+  "steps": [
+    {"cmd": "# The coordination libraries (consensus, sharding, gossip) are implemented and tested"},
+    {"cmd": "cargo test -q -p consensus-core -p sharding-core -p networking-core 2>/dev/null | grep 'test result'", "max_lines": 8, "timeout": 900},
+    {"cmd": "# Solana ingestion is still a stub: get_block builds a mock block (help wanted)"},
+    {"cmd": "grep -n -A4 'Simplified block' core-libraries/solana-indexer/src/client.rs", "max_lines": 6}
+  ]
+}
