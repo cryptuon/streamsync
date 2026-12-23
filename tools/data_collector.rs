@@ -11,10 +11,8 @@ use solana_client::{
     rpc_client::RpcClient,
     rpc_config::RpcBlockConfig,
 };
-use solana_sdk::{
-    commitment_config::CommitmentConfig,
-    slot_history::Slot,
-};
+use solana_commitment_config::CommitmentConfig;
+use solana_sdk::slot_history::Slot;
 use solana_transaction_status::{
     UiTransactionEncoding, TransactionDetails, EncodedTransaction,
 };

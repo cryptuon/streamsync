@@ -474,6 +474,14 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn binary_codec_preserves_wire_format() {
+        let codec = BinaryCodec::<Vec<u8>>::new();
+        let bytes = [2, 0, 0, 0, 0, 0, 0, 0, 42, 99];
+        assert_eq!(codec.encode(&vec![42, 99]).await.unwrap(), bytes);
+        assert_eq!(codec.decode(&bytes).await.unwrap(), vec![42, 99]);
+    }
+
+    #[tokio::test]
     async fn test_binary_codec() {
         let codec = BinaryCodec::<TestMessage>::new();
         let message = TestMessage {

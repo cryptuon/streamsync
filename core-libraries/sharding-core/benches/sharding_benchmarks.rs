@@ -1,7 +1,8 @@
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use sharding_core::config::HashFunctionType;
 use sharding_core::{ConsistentHashRing, NodeId, ShardConfig, ShardManager};
 use std::collections::HashMap;
+use std::hint::black_box;
 use std::net::SocketAddr;
 use std::time::Duration;
 

@@ -84,7 +84,7 @@ impl ConsensusMessage {
         hasher.update(&self.view.to_le_bytes());
         hasher.update(&self.sequence.to_le_bytes());
         hasher.update(&self.data);
-        format!("{:x}", hasher.finalize())
+        hex::encode(hasher.finalize())
     }
 }
 

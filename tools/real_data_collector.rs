@@ -5,7 +5,7 @@
 
 use solana_client::rpc_client::RpcClient;
 use solana_client::rpc_config::RpcBlockConfig;
-use solana_sdk::commitment_config::CommitmentConfig;
+use solana_commitment_config::CommitmentConfig;
 use solana_transaction_status::{UiTransactionEncoding, TransactionDetails, EncodedTransaction, UiMessage, UiInstruction, UiParsedInstruction};
 use serde::{Serialize, Deserialize};
 use anyhow::{Result, Context};

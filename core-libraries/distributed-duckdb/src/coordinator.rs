@@ -660,7 +660,7 @@ impl DistributedCoordinator {
         let mut hasher = Sha256::new();
         hasher.update(query.sql.as_bytes());
         let hash = hasher.finalize();
-        format!("q_{:x}", hash)[..24].to_string()
+        format!("q_{}", hex::encode(&hash[..11]))
     }
 
     /// Start background cache cleanup task
@@ -788,7 +788,7 @@ async fn execute_on_shard_with_racing(
 fn compute_result_hash(data: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data.as_bytes());
-    format!("{:x}", hasher.finalize())
+    hex::encode(hasher.finalize())
 }
 
 impl Default for DistributedCoordinator {

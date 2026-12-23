@@ -587,7 +587,7 @@ impl ConsensusState {
         hasher.update(&self.last_committed.to_le_bytes());
         hasher.update(&self.current_view.to_le_bytes());
         hasher.update(&self.current_sequence.to_le_bytes());
-        format!("{:x}", hasher.finalize())
+        hex::encode(hasher.finalize())
     }
 }
 

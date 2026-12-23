@@ -20,12 +20,12 @@ chrono = { workspace = true }
 solana-sdk = { workspace = true }
 
 # IDL and schema processing
-schemars = "0.8"
+schemars = "1.2"
 indexmap = "2.0"
 
 # Pattern analysis
 regex = "1.10"
-petgraph = "0.6"
+petgraph = "0.8"
 
 # Machine learning for pattern detection (placeholder - implement with simpler methods first)
 # candle-core = "0.3"

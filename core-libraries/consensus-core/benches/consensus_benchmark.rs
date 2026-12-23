@@ -2,7 +2,8 @@
 
 use consensus_core::{ConsensusEngine, Config, Proposal};
 use consensus_core::transport::InMemoryTransport;
-use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
+use std::hint::black_box;
 use std::time::Duration;
 use tokio::runtime::Runtime;
 use uuid::Uuid;
