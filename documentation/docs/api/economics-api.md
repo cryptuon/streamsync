@@ -1,133 +1,99 @@
 # Economics API
 
-API for staking, rewards, and payments.
+Use the payment gateway's HTTP address (default `http://localhost:8080`).
+The gateway and node run separately. If they share a host, choose different ports.
+Send POST bodies as JSON with `Content-Type: application/json`.
+Only account usage requires an API key.
 
----
+## `POST /api/v1/account/create`
 
-## Staking
-
-### Get Stake Info
-
-```http
-GET /economics/stake/{wallet}
-```
-
-```json
-{
-  "wallet": "...",
-  "stakedAmount": 50000,
-  "pendingUnstake": 0,
-  "unstakeTimestamp": null,
-  "pendingRewards": 125.5,
-  "totalEarned": 2450.0
-}
-```
-
-### Stake Tokens
-
-```http
-POST /economics/stake
-```
+No authentication header is required. Send `email` and `tier` as strings,
+for example `{"email":"user@example.com","tier":"free"}`.
+Save the returned `user_id` for payments and keep the `api_key` private.
+The example masks the key.
 
 ```json
 {
-  "amount": 10000,
-  "nodeId": "node-001"
+  "user_id": "b0f278f9-d1a8-4b67-b5cd-d4d7dd278578",
+  "api_key": "strm_<redacted>",
+  "tier": "free"
 }
 ```
 
-### Begin Unstake
+## `GET /api/v1/account/usage`
 
-```http
-POST /economics/unstake
-```
+Send `x-api-key: <api_key>` using the key from account creation.
+A missing or invalid key returns HTTP 401. The `total_spent` and `credits`
+objects map token names to amounts and are empty for a new account.
 
 ```json
 {
-  "amount": 5000
+  "requests_this_month": 0,
+  "total_spent": {},
+  "credits": {},
+  "tier": "free"
 }
 ```
 
----
+## `POST /api/v1/payment/add-credits`
 
-## Rewards
+No authentication header is required. Send the account's `user_id` (UUID),
+a numeric `amount`, the `token` and exactly one payment proof.
 
-### Get Pending Rewards
+- For Solana, supply the transaction signature in `tx_signature`.
+- For Stripe, supply `payment_intent_id` and set `token` to `STRM`.
 
-```http
-GET /economics/rewards/pending
+A missing proof or two proofs return HTTP 400. Reusing a consumed proof
+returns HTTP 409. Check `success` even on HTTP 200 because verification
+can return `false`. On success, `new_balance` is the balance for that token.
+
+```json
+{
+  "success": true,
+  "message": "Credits added successfully",
+  "credits_added": 1.0,
+  "new_balance": 1.0
+}
 ```
 
-### Claim Rewards
+## `GET /api/v1/pricing`
 
-```http
-POST /economics/rewards/claim
-```
-
-### Reward History
-
-```http
-GET /economics/rewards/history?days=30
-```
-
----
-
-## Pricing
-
-### Get Current Pricing
-
-```http
-GET /economics/pricing
-```
+No authentication header is required. The gateway returns all pricing tiers
+and its configured tokens. This example shows only the free tier.
 
 ```json
 {
   "tiers": {
-    "free": { "limit": 1000, "pricePerQuery": 0 },
-    "basic": { "limit": 50000, "pricePerQuery": 0.001 },
-    "pro": { "limit": 1000000, "pricePerQuery": 0.0008 }
+    "free": {
+      "name": "Free",
+      "requests_per_minute": 10,
+      "requests_per_month": 1000,
+      "cost_per_request_strm": 0.0,
+      "cost_per_request_sol": 0.0,
+      "features": ["Basic queries"]
+    }
   },
-  "multipliers": {
-    "complexity": { "get_account": 1.2, "search": 2.0 },
-    "sla": { "10ms": 1.5, "5ms": 2.0 }
-  }
+  "supported_tokens": ["STRM", "SOL", "USDC"]
 }
 ```
 
-### Calculate Query Cost
+## `GET /api/v1/health`
 
-```http
-POST /economics/pricing/calculate
-```
+No authentication header is required.
 
 ```json
 {
-  "queryType": "get_account",
-  "tier": "pro",
-  "sla": "10ms",
-  "paymentToken": "USDC"
+  "status": "healthy",
+  "service": "streamsync-gateway",
+  "version": "0.1.0"
 }
 ```
 
----
+## Planned
 
-## Credits
+The gateway does not currently implement these routes.
 
-### Get Balance
-
-```http
-GET /economics/credits
-```
-
-### Add Credits
-
-```http
-POST /economics/credits
-```
-
-```json
-{
-  "amount": 1000,
-  "paymentToken": "SOL"
-}
-```
+- Staking and unstaking — `GET /economics/stake/{wallet}`, `POST /economics/stake`, `POST /economics/unstake`
+- Rewards — `GET /economics/rewards/pending`, `POST /economics/rewards/claim`, `GET /economics/rewards/history`
+- Pricing — `GET /economics/pricing`, `POST /economics/pricing/calculate`
+- Credits — `GET /economics/credits`, `POST /economics/credits`
