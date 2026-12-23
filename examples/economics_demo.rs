@@ -77,10 +77,8 @@ async fn main() -> anyhow::Result<()> {
         storage_weight: 0.05,
     };
 
-    let (revenue_manager, _revenue_receiver) = RevenueSharingManager::new(
-        revenue_model,
-        economics_receiver,
-    );
+    let (revenue_manager, _revenue_receiver) =
+        RevenueSharingManager::new(revenue_model, economics_receiver)?;
 
     // Add mock node performance data
     let node1 = Uuid::new_v4();
