@@ -814,7 +814,7 @@ async fn storage_query(State(state): State<AppState>) -> Json<Value> {
     match &state.storage_manager {
         Some(_) => Json(json!({
             "status": "active",
-            "message": "Use POST /storage/query with SQL body for queries",
+            "message": "SQL examples only. Query execution is unavailable.",
             "example_queries": [
                 "SELECT * FROM transactions WHERE success = true LIMIT 10",
                 "SELECT COUNT(*) FROM blocks WHERE block_time > '2024-01-01'",
@@ -826,7 +826,7 @@ async fn storage_query(State(state): State<AppState>) -> Json<Value> {
             "status": "disabled",
             "message": "Storage manager not initialized",
             "timestamp": chrono::Utc::now().to_rfc3339()
-        }))
+        })),
     }
 }
 
@@ -1022,5 +1022,35 @@ async fn shard_stats(State(state): State<AppState>) -> Json<Value> {
             "message": "Shard manager not initialized",
             "timestamp": chrono::Utc::now().to_rfc3339()
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn storage_query_only_offers_examples() {
+        let storage = StorageManager::new(StorageConfig::default()).await.unwrap();
+        let state = AppState {
+            node_info: NodeInfo {
+                node_id: Uuid::nil(),
+                role: "indexer".into(),
+            },
+            transaction_indexer: None,
+            storage_manager: Some(Arc::new(RwLock::new(storage))),
+            consensus_coordinator: None,
+            discovery_manager: None,
+            query_router: None,
+            shard_manager: None,
+        };
+
+        let Json(body) = storage_query(State(state)).await;
+        assert_eq!(body["status"], "active");
+        assert_eq!(
+            body["message"],
+            "SQL examples only. Query execution is unavailable."
+        );
+        assert!(body["example_queries"][0].is_string());
     }
 }
