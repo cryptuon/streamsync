@@ -451,7 +451,7 @@ impl PBFTConsensus {
         let data = bincode::serialize(proposal).unwrap_or_default();
         let mut hasher = Sha256::new();
         hasher.update(&data);
-        format!("{:x}", hasher.finalize())
+        hex::encode(hasher.finalize())
     }
 
     async fn wait_for_consensus(&self, sequence: u64) -> Result<ConsensusResult> {

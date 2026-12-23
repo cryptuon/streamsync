@@ -6,7 +6,7 @@
 use solana_client::rpc_client::RpcClient;
 use solana_client::rpc_config::RpcTransactionConfig;
 use solana_client::rpc_client::GetConfirmedSignaturesForAddress2Config;
-use solana_sdk::commitment_config::CommitmentConfig;
+use solana_commitment_config::CommitmentConfig;
 use solana_transaction_status::{UiTransactionEncoding, EncodedConfirmedTransactionWithStatusMeta};
 use serde::{Serialize, Deserialize};
 use anyhow::{Result, Context};
@@ -177,6 +177,7 @@ impl SimplifiedRealCollector {
     /// Fetch and parse a single transaction by signature
     async fn fetch_and_parse_transaction(&self, signature: &str) -> Result<Option<SimplifiedRealTransaction>> {
         let config = RpcTransactionConfig {
+            min_context_slot: None,
             encoding: Some(UiTransactionEncoding::JsonParsed),
             commitment: Some(CommitmentConfig::confirmed()),
             max_supported_transaction_version: Some(0),

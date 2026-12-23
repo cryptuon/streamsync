@@ -6,7 +6,7 @@
 use solana_client::rpc_client::RpcClient;
 use solana_client::rpc_config::RpcTransactionConfig;
 use solana_client::rpc_client::GetConfirmedSignaturesForAddress2Config;
-use solana_sdk::commitment_config::CommitmentConfig;
+use solana_commitment_config::CommitmentConfig;
 use solana_transaction_status::{UiTransactionEncoding, EncodedConfirmedTransactionWithStatusMeta};
 use zk_reconstruction::{ZKReconstructionLibrary, types::{TruncatedData, CompressionParams, CompressionType, TruncationMetadata}};
 use solana_sdk::pubkey::Pubkey;
@@ -138,6 +138,7 @@ impl LiveDataDemo {
     async fn process_live_transaction(&self, signature: &str) -> Result<String> {
         // Fetch the actual transaction from the blockchain
         let config = RpcTransactionConfig {
+            min_context_slot: None,
             encoding: Some(UiTransactionEncoding::JsonParsed),
             commitment: Some(CommitmentConfig::confirmed()),
             max_supported_transaction_version: Some(0),

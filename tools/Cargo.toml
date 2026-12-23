@@ -64,6 +64,7 @@ chrono = { workspace = true }
 
 # Solana dependencies
 solana-client = { workspace = true }
+solana-commitment-config = { workspace = true }
 solana-sdk = { workspace = true }
 solana-account-decoder = { workspace = true }
 solana-transaction-status = { workspace = true }

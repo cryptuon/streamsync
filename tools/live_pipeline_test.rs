@@ -3,7 +3,8 @@
 
 use solana_client::rpc_client::RpcClient;
 use solana_client::rpc_config::{RpcAccountInfoConfig, RpcProgramAccountsConfig};
-use solana_sdk::{commitment_config::CommitmentConfig, pubkey::Pubkey};
+use solana_commitment_config::CommitmentConfig;
+use solana_sdk::pubkey::Pubkey;
 use zk_reconstruction::{
     ZKReconstructionLibrary,
     types::{TruncatedData, CompressionParams, TruncationMetadata, CompressionType},
@@ -11,7 +12,7 @@ use zk_reconstruction::{
 use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 use tracing::{info, warn, error};
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -84,20 +85,17 @@ impl LivePipelineTester {
             sort_results: None,
         };
 
-        match self.rpc_client.get_program_accounts_with_config(&spl_token_program, config) {
+        match self.rpc_client.get_program_ui_accounts_with_config(&spl_token_program, config) {
             Ok(accounts) => {
                 let limited_accounts: Vec<_> = accounts.into_iter()
                     .take(3) // Test with first 3 accounts
                     .map(|(pubkey, account)| {
                         // Truncate data to 1KB to simulate RPC truncation
-                        let truncated_data = if account.data.len() > 1024 {
-                            account.data[..1024].to_vec()
-                        } else {
-                            account.data
-                        };
-                        (pubkey, truncated_data)
+                        let mut data = account.data.decode().context("Invalid account data")?;
+                        data.truncate(1024);
+                        Ok((pubkey, data))
                     })
-                    .collect();
+                    .collect::<Result<_>>()?;
 
                 info!("✅ Successfully fetched {} real SPL Token accounts", limited_accounts.len());
                 Ok(limited_accounts)

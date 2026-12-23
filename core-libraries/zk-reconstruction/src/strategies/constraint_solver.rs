@@ -523,13 +523,13 @@ impl ConstraintSolver {
     }
 
     fn generate_random_solution(&self, variable_count: usize, constraint_set: &ConstraintSet) -> SolutionCandidate {
-        use rand::Rng;
-        let mut rng = rand::thread_rng();
+        use rand::RngExt;
+        let mut rng = rand::rng();
         let mut variables = vec![0.0; variable_count];
 
         // Generate random values within bounds
         for i in 0..variable_count {
-            variables[i] = rng.gen_range(0.0..255.0);
+            variables[i] = rng.random_range(0.0..255.0);
         }
 
         // Apply boundary conditions
@@ -554,15 +554,15 @@ impl ConstraintSolver {
     }
 
     fn generate_neighbor(&self, solution: &SolutionCandidate, _constraint_set: &ConstraintSet) -> SolutionCandidate {
-        use rand::Rng;
-        let mut rng = rand::thread_rng();
+        use rand::RngExt;
+        let mut rng = rand::rng();
         let mut neighbor = solution.clone();
 
         // Randomly perturb a few variables
         let num_changes = (solution.variables.len() / 10).max(1);
         for _ in 0..num_changes {
-            let idx = rng.gen_range(0..solution.variables.len());
-            let perturbation = rng.gen_range(-5.0..5.0);
+            let idx = rng.random_range(0..solution.variables.len());
+            let perturbation = rng.random_range(-5.0..5.0);
             neighbor.variables[idx] = (neighbor.variables[idx] + perturbation).max(0.0).min(255.0);
         }
 

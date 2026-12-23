@@ -55,7 +55,7 @@ impl Proposal {
         hasher.update(&self.data);
         hasher.update(self.id.as_bytes());
         hasher.update(self.proposer.as_bytes());
-        format!("{:x}", hasher.finalize())
+        hex::encode(hasher.finalize())
     }
 }
 
@@ -204,6 +204,12 @@ mod tests {
 
     #[test]
     fn test_proposal_digest() {
+        let proposal = Proposal::new("id".to_string(), b"data".to_vec()).with_proposer(Uuid::nil());
+        assert_eq!(
+            proposal.digest(),
+            "a274bc428de68a4ac22d21144a8f8dc851d49bb6694eeb903fe6d36fe610121d"
+        );
+
         let proposal1 = Proposal::new("test".to_string(), b"data".to_vec());
         let proposal2 = Proposal::new("test".to_string(), b"data".to_vec());
 

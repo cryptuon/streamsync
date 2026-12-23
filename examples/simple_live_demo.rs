@@ -5,7 +5,7 @@
 
 use solana_client::rpc_client::RpcClient;
 use solana_client::rpc_client::GetConfirmedSignaturesForAddress2Config;
-use solana_sdk::commitment_config::CommitmentConfig;
+use solana_commitment_config::CommitmentConfig;
 use zk_reconstruction::ZKReconstructionLibrary;
 use std::time::Duration;
 use tracing::info;

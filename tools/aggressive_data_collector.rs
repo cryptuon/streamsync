@@ -5,7 +5,8 @@
 
 use solana_client::rpc_client::RpcClient;
 use solana_client::rpc_config::{RpcAccountInfoConfig, RpcProgramAccountsConfig};
-use solana_sdk::{commitment_config::CommitmentConfig, pubkey::Pubkey};
+use solana_commitment_config::CommitmentConfig;
+use solana_sdk::pubkey::Pubkey;
 use zk_reconstruction::{
     ZKReconstructionLibrary,
     types::{TruncatedData, CompressionParams, TruncationMetadata, CompressionType},
@@ -224,22 +225,19 @@ impl AggressiveDataCollector {
             sort_results: None,
         };
 
-        let accounts = rpc_client.get_program_accounts_with_config(&program.pubkey, config)
+        let accounts = rpc_client.get_program_ui_accounts_with_config(&program.pubkey, config)
             .context("Failed to fetch program accounts")?;
 
-        let processed_accounts: Vec<_> = accounts.into_iter()
+        let mut processed_accounts: Vec<_> = accounts.into_iter()
             .take(5) // Limit per endpoint
             .map(|(pubkey, account)| {
                 // Truncate to simulate real-world RPC limitations
-                let truncated_data = if account.data.len() > 1024 {
-                    account.data[..1024].to_vec()
-                } else {
-                    account.data
-                };
-                (pubkey, truncated_data)
+                let mut data = account.data.decode().context("Invalid account data")?;
+                data.truncate(1024);
+                Ok((pubkey, data))
             })
-            .filter(|(_, data)| !data.is_empty()) // Skip empty accounts
-            .collect();
+            .collect::<Result<_>>()?;
+        processed_accounts.retain(|(_, data)| !data.is_empty());
 
         Ok(processed_accounts)
     }

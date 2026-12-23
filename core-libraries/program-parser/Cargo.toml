@@ -11,7 +11,7 @@ solana-sdk = { workspace = true }
 # Serialization
 serde = { workspace = true }
 serde_json = { workspace = true }
-bincode = "3.0"
+bincode = { workspace = true }
 
 # Utilities
 anyhow = { workspace = true }
