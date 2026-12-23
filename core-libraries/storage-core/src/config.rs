@@ -105,7 +105,7 @@ impl Default for StorageConfig {
             worker_threads: num_cpus::get(),
             batch_insert_size: 1000,
             enable_compression: true,
-            compression_algorithm: CompressionType::Zstd,
+            compression_algorithm: CompressionType::Gzip,
             cache: CacheConfig::default(),
             retention: RetentionConfig::default(),
             backup: BackupConfig::default(),
