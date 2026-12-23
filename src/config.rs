@@ -77,7 +77,7 @@ pub struct ShardingSettings {
     pub virtual_nodes: usize,
     /// Replication factor for data
     pub replication_factor: usize,
-    /// Hash function to use (ahash, sha256)
+    /// Hash function to use (xxhash, sha256)
     pub hash_function: String,
     /// Enable automatic rebalancing
     pub auto_rebalance: bool,
@@ -223,7 +223,7 @@ impl Default for NodeConfig {
             sharding: ShardingSettings {
                 virtual_nodes: 150,
                 replication_factor: 3,
-                hash_function: "ahash".to_string(),
+                hash_function: "xxhash".to_string(),
                 auto_rebalance: true,
                 rebalance_threshold: 0.2,
                 migration_batch_size: 100,

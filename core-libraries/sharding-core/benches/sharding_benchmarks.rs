@@ -11,7 +11,7 @@ fn bench_hash_ring_operations(c: &mut Criterion) {
     // Benchmark adding nodes
     group.bench_function("add_node", |b| {
         b.iter(|| {
-            let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+            let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
             for i in 0..100 {
                 let node_id = NodeId::new(format!("node-{}", i));
                 black_box(ring.add_node(node_id, 10).unwrap());
@@ -20,7 +20,7 @@ fn bench_hash_ring_operations(c: &mut Criterion) {
     });
 
     // Benchmark key lookups
-    let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+    let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
     for i in 0..50 {
         let node_id = NodeId::new(format!("node-{}", i));
         ring.add_node(node_id, 10).unwrap();
@@ -53,16 +53,6 @@ fn bench_hash_functions(c: &mut Criterion) {
 
     let test_keys: Vec<String> = (0..1000).map(|i| format!("test-key-{}", i)).collect();
 
-    // Benchmark AHash
-    group.bench_function("ahash", |b| {
-        let ring = ConsistentHashRing::new(HashFunctionType::AHash);
-        b.iter(|| {
-            for key in &test_keys {
-                black_box(ring.hash_function_name());
-            }
-        })
-    });
-
     // Benchmark SHA-256
     group.bench_function("sha256", |b| {
         let ring = ConsistentHashRing::new(HashFunctionType::Sha256);
@@ -94,7 +84,7 @@ fn bench_virtual_nodes_scaling(c: &mut Criterion) {
             BenchmarkId::new("lookup_performance", virtual_nodes),
             virtual_nodes,
             |b, &virtual_nodes| {
-                let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+                let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
 
                 // Add nodes with varying virtual node counts
                 for i in 0..10 {
@@ -123,7 +113,7 @@ fn bench_node_scaling(c: &mut Criterion) {
             BenchmarkId::new("lookup_with_node_count", node_count),
             node_count,
             |b, &node_count| {
-                let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+                let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
 
                 // Add specified number of nodes
                 for i in 0..node_count {
@@ -182,7 +172,7 @@ fn bench_key_distribution(c: &mut Criterion) {
     group.throughput(Throughput::Elements(10000));
 
     group.bench_function("distribution_uniformity", |b| {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
 
         // Add nodes
         for i in 0..10 {
@@ -212,7 +202,7 @@ fn bench_rebalancing_simulation(c: &mut Criterion) {
 
     group.bench_function("node_join_impact", |b| {
         b.iter(|| {
-            let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+            let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
 
             // Initial cluster
             for i in 0..20 {
