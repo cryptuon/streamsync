@@ -13,6 +13,10 @@ Every query triggers a **racing competition** between 3-5 nodes:
 3. First correct answer wins 70% of payment
 4. Two verifiers confirm correctness, earn 15% each
 
+The prototype router returns as soon as a strict majority of selected nodes agree.
+The earliest response in that group wins, and the other matching nodes are verifiers.
+If all nodes finish or the request times out without a majority, the router returns an error.
+
 ---
 
 ## How Racing Works

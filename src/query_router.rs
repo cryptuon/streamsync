@@ -600,8 +600,7 @@ impl QueryRouter {
     /// Racing competition rules:
     /// - 3-5 nodes are selected to race
     /// - First correct answer wins (70% of reward)
-    /// - Two verifiers each get 15% of reward
-    /// - Query is considered successful when winner + 2 verifiers agree
+    /// - A strict majority of selected nodes must agree before the timeout
     pub async fn execute_racing_query<F, Fut>(
         &self,
         request: QueryRequest,
@@ -616,7 +615,10 @@ impl QueryRouter {
         // Select 3-5 racing candidates
         let candidates = self.select_racing_candidates(3, 5).await?;
         if candidates.len() < 3 {
-            return Err(anyhow!("Not enough nodes for racing (need at least 3, have {})", candidates.len()));
+            return Err(anyhow!(
+                "Not enough nodes for racing (need at least 3, have {})",
+                candidates.len()
+            ));
         }
 
         let candidate_count = candidates.len();
@@ -650,75 +652,50 @@ impl QueryRouter {
         // Drop our sender so channel closes when all senders done
         drop(tx);
 
-        // Wait for first correct answer with timeout
+        // Count votes against the selected field, even if some nodes never respond.
+        let quorum = candidate_count / 2 + 1;
+        let mut groups: Vec<Vec<(Uuid, QueryResponse)>> = Vec::new();
+        let mut total_participants = 0;
         let query_timeout = Duration::from_millis(request.timeout_ms);
-        let mut winner: Option<(Uuid, QueryResponse)> = None;
-        let mut verifiers: Vec<(Uuid, QueryResponse)> = Vec::new();
-        let mut all_responses: Vec<(Uuid, QueryResponse)> = Vec::new();
-
         let receive_start = Instant::now();
-        while let Ok(Some((node_id, response))) = timeout(
-            query_timeout.saturating_sub(receive_start.elapsed()),
-            rx.recv()
-        ).await {
+        let agreeing = loop {
+            let Some(remaining) = query_timeout.checked_sub(receive_start.elapsed()) else {
+                return Err(anyhow!("Racing query timed out without quorum"));
+            };
+            let Ok(Some((node_id, response))) = timeout(remaining, rx.recv()).await else {
+                return Err(anyhow!("Racing query ended without quorum"));
+            };
             if !response.success {
-                debug!("Ignoring failed response from node {}", node_id);
                 continue;
             }
 
-            all_responses.push((node_id, response.clone()));
-
-            if winner.is_none() {
-                // First successful response is tentative winner
-                winner = Some((node_id, response));
-                info!("Tentative winner: node {}", node_id);
-            } else if verifiers.len() < 2 {
-                // Check if this matches the winner's result
-                let winner_response = &winner.as_ref().unwrap().1;
-                if self.verify_result_match(&winner_response.results, &response.results) {
-                    verifiers.push((node_id, response));
-                    info!("Verifier {} confirmed result (total: {})", node_id, verifiers.len());
-
-                    // If we have winner + 2 verifiers, we're done
-                    if verifiers.len() >= 2 {
-                        break;
-                    }
-                } else {
-                    warn!("Node {} disagrees with winner - potential inconsistency", node_id);
+            total_participants += 1;
+            // There are at most five responses. Preserve arrival order within each group.
+            if let Some(group) = groups
+                .iter_mut()
+                .find(|group| self.verify_result_match(&group[0].1.results, &response.results))
+            {
+                group.push((node_id, response));
+                if group.len() == quorum {
+                    break group;
                 }
+            } else {
+                groups.push(vec![(node_id, response)]);
             }
+        };
+
+        // Dissent is neither a successful completion nor an execution failure.
+        for (node_id, response) in agreeing.iter() {
+            self.record_query_completion(request.id, *node_id, true, response.processing_time_ms)
+                .await?;
         }
 
-        // Validate we have enough consensus
-        if winner.is_none() {
-            return Err(anyhow!("No successful responses in racing query"));
-        }
-
-        let (winner_id, winner_response) = winner.unwrap();
-
-        if verifiers.len() < 2 {
-            warn!("Insufficient verifiers ({}/2) for racing query", verifiers.len());
-            // Still return result but with lower confidence
-        }
-
-        // Record query completion for all participating nodes
-        for (node_id, response) in &all_responses {
-            let success = *node_id == winner_id || verifiers.iter().any(|(v, _)| v == node_id);
-            self.record_query_completion(
-                request.id,
-                *node_id,
-                success,
-                response.processing_time_ms,
-            ).await?;
-        }
-
-        let verifier_ids: Vec<Uuid> = verifiers.iter().map(|(id, _)| *id).collect();
+        let (winner_id, winner_response) = agreeing.remove(0);
+        let verifier_ids = agreeing.iter().map(|(id, _)| *id).collect();
 
         info!(
             "Racing query complete: winner={}, verifiers={:?}, time={}ms",
-            winner_id,
-            verifier_ids,
-            winner_response.processing_time_ms
+            winner_id, verifier_ids, winner_response.processing_time_ms
         );
 
         Ok(RacingResult {
@@ -726,8 +703,8 @@ impl QueryRouter {
             winner_id,
             winner_response,
             verifier_ids,
-            total_participants: all_responses.len(),
-            consensus_reached: verifiers.len() >= 2,
+            total_participants,
+            consensus_reached: true,
         })
     }
 
@@ -754,9 +731,7 @@ impl QueryRouter {
             .collect();
 
         // Sort by latency (lower is better)
-        candidates.sort_by(|a, b| {
-            a.avg_response_time_ms.partial_cmp(&b.avg_response_time_ms).unwrap()
-        });
+        candidates.sort_by(|a, b| a.avg_response_time_ms.total_cmp(&b.avg_response_time_ms));
 
         Ok(candidates.into_iter()
             .take(max_count)
@@ -804,7 +779,7 @@ pub struct RacingResult {
     pub verifier_ids: Vec<Uuid>,
     /// Total number of nodes that responded
     pub total_participants: usize,
-    /// Whether consensus was reached (winner + 2 verifiers)
+    /// Whether a strict majority of selected nodes agreed
     pub consensus_reached: bool,
 }
 
@@ -858,5 +833,122 @@ mod instant_as_secs {
         // Since Instant is relative to program start, we'll just use now
         // In a real implementation, you'd want a better approach
         Ok(Instant::now())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn router(count: u128) -> QueryRouter {
+        let router = QueryRouter::new(RoutingStrategy::RoundRobin, 5000)
+            .await
+            .unwrap();
+        for id in 1..=count {
+            router
+                .add_target(RouteTarget {
+                    node_id: Uuid::from_u128(id),
+                    capabilities: vec![],
+                    current_load: 0.0,
+                    avg_response_time_ms: id as f64,
+                    region: None,
+                    available: true,
+                    last_health_check: Instant::now(),
+                    active_queries: 0,
+                    success_rate: 1.0,
+                })
+                .await
+                .unwrap();
+        }
+        router
+    }
+
+    async fn race(router: &QueryRouter, answers: &'static [char]) -> Result<RacingResult> {
+        let request = QueryRequest {
+            id: Uuid::new_v4(),
+            query_type: QueryType::BlockQuery { slot: 1 },
+            routing_strategy: None,
+            timeout_ms: 5000,
+            priority: 0,
+            requester_id: Uuid::nil(),
+            created_at: Instant::now(),
+            metadata: HashMap::new(),
+        };
+        router
+            .execute_racing_query(request, move |node, req| async move {
+                let index = node.as_u128() as usize - 1;
+                let Some(answer) = answers.get(index) else {
+                    return std::future::pending().await;
+                };
+                tokio::time::sleep(Duration::from_millis(index as u64 * 10)).await;
+                Ok(QueryResponse {
+                    request_id: req.id,
+                    processor_node: node,
+                    results: serde_json::json!(answer),
+                    processing_time_ms: 0,
+                    success: true,
+                    error: None,
+                    metadata: HashMap::new(),
+                })
+            })
+            .await
+    }
+
+    #[tokio::test]
+    async fn fastest_majority_member_wins() {
+        let router = router(3).await;
+        let result = race(&router, &['A', 'B', 'B']).await.unwrap();
+        assert_eq!(result.winner_response.results, "B");
+        assert_eq!(result.winner_id, Uuid::from_u128(2));
+        assert_eq!(result.verifier_ids, [Uuid::from_u128(3)]);
+        assert!(result.consensus_reached);
+        assert_eq!(result.total_participants, 3);
+        let stats = router.get_stats().await;
+        assert_eq!(stats.successful_queries, 2);
+        assert_eq!(stats.failed_queries, 0);
+        let balancer = router.load_balancer.read().await;
+        assert!(!balancer
+            .performance_history
+            .contains_key(&Uuid::from_u128(1)));
+    }
+
+    #[tokio::test]
+    async fn no_majority_returns_error() {
+        let router = router(3).await;
+        assert!(race(&router, &['A', 'B', 'C']).await.is_err());
+        assert_eq!(router.get_stats().await.successful_queries, 0);
+    }
+
+    #[tokio::test]
+    async fn split_vote_is_not_a_majority() {
+        assert!(race(&router(4).await, &['A', 'A', 'B', 'B']).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn quorum_returns_while_third_node_is_pending() {
+        let router = router(3).await;
+        let result = timeout(Duration::from_secs(1), race(&router, &['A', 'A']))
+            .await
+            .expect("race waited for the third response")
+            .unwrap();
+        assert_eq!(result.total_participants, 2);
+        assert!(result.consensus_reached);
+    }
+
+    #[tokio::test]
+    async fn nan_latency_does_not_panic() {
+        let router = router(3).await;
+        let id = Uuid::from_u128(1);
+        router
+            .targets
+            .write()
+            .await
+            .get_mut(&id)
+            .unwrap()
+            .avg_response_time_ms = f64::NAN;
+        assert_eq!(
+            router.select_racing_candidates(3, 5).await.unwrap().last(),
+            Some(&id)
+        );
     }
 }
