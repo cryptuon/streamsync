@@ -69,6 +69,7 @@ dashmap = "5.5"
 crossbeam = "0.8"
 rayon = "1.8"
 ahash = "0.8"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
 rand = "0.8"
 
 # Testing

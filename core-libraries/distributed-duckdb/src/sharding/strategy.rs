@@ -8,7 +8,6 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
-use sha2::{Sha256, Digest};
 
 /// Sharding strategy implementation
 pub struct ShardingStrategy {
@@ -54,19 +53,9 @@ impl ShardingStrategy {
         match &mut self.strategy {
             DistributionStrategy::ConsistentHash { virtual_nodes, hash_ring } => {
                 let virtual_nodes_count = *virtual_nodes;
-                // Generate new ring entries inline to avoid borrow issues
                 for i in 0..virtual_nodes_count {
                     let key = format!("{}:{}", node_id, i);
-                    let hash = {
-                        use sha2::{Sha256, Digest};
-                        let mut hasher = Sha256::new();
-                        hasher.update(key.as_bytes());
-                        let result = hasher.finalize();
-                        u64::from_be_bytes([
-                            result[0], result[1], result[2], result[3],
-                            result[4], result[5], result[6], result[7]
-                        ])
-                    };
+                    let hash = HashFunction::Sha256.hash(&key);
                     hash_ring.push(HashRingEntry {
                         hash,
                         node_id,
@@ -135,7 +124,7 @@ impl ShardingStrategy {
         hash_function: &HashFunction,
         num_buckets: u32,
     ) -> Result<PlacementResult> {
-        let hash = self.compute_hash(&key_range.start, hash_function);
+        let hash = hash_function.hash(&key_range.start);
         let _bucket = (hash % num_buckets as u64) as u32;
 
         // Get available nodes sorted by capacity
@@ -265,7 +254,7 @@ impl ShardingStrategy {
         replication_factor: u32,
         hash_ring: &[HashRingEntry],
     ) -> Result<PlacementResult> {
-        let hash = self.compute_hash(&key_range.start, &HashFunction::Sha256);
+        let hash = HashFunction::Sha256.hash(&key_range.start);
 
         // Find position in ring
         let position = hash_ring.iter()
@@ -407,7 +396,7 @@ impl ShardingStrategy {
     fn add_to_hash_ring(&self, node_id: Uuid, virtual_nodes: u32, hash_ring: &mut Vec<HashRingEntry>) {
         for i in 0..virtual_nodes {
             let key = format!("{}:{}", node_id, i);
-            let hash = self.compute_hash(&key, &HashFunction::Sha256);
+            let hash = HashFunction::Sha256.hash(&key);
 
             hash_ring.push(HashRingEntry {
                 hash,
@@ -421,43 +410,13 @@ impl ShardingStrategy {
     fn add_to_hash_ring_vec(&self, node_id: Uuid, virtual_nodes: u32, ring_entries: &mut Vec<HashRingEntry>) {
         for i in 0..virtual_nodes {
             let key = format!("{}:{}", node_id, i);
-            let hash = self.compute_hash(&key, &HashFunction::Sha256);
+            let hash = HashFunction::Sha256.hash(&key);
 
             ring_entries.push(HashRingEntry {
                 hash,
                 node_id,
                 virtual_node_id: i,
             });
-        }
-    }
-
-    /// Compute hash using specified function
-    fn compute_hash(&self, key: &str, hash_function: &HashFunction) -> u64 {
-        match hash_function {
-            HashFunction::Sha256 => {
-                let mut hasher = Sha256::new();
-                hasher.update(key.as_bytes());
-                let result = hasher.finalize();
-                u64::from_be_bytes([
-                    result[0], result[1], result[2], result[3],
-                    result[4], result[5], result[6], result[7]
-                ])
-            }
-            HashFunction::Xxhash => {
-                use std::collections::hash_map::DefaultHasher;
-                use std::hash::{Hash, Hasher};
-                let mut hasher = DefaultHasher::new();
-                key.hash(&mut hasher);
-                hasher.finish()
-            }
-            HashFunction::Murmur3 => {
-                // Simplified murmur3 implementation
-                use std::collections::hash_map::DefaultHasher;
-                use std::hash::{Hash, Hasher};
-                let mut hasher = DefaultHasher::new();
-                format!("murmur3:{}", key).hash(&mut hasher);
-                hasher.finish()
-            }
         }
     }
 

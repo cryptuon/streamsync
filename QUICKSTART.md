@@ -82,7 +82,7 @@ The node configuration (`node.toml`) includes:
 ### Sharding
 - `virtual_nodes`: Virtual nodes per physical node (default: 150)
 - `replication_factor`: Data replication factor (default: 3)
-- `hash_function`: Hash algorithm (ahash, sha256)
+- `hash_function`: Hash algorithm (xxhash, sha256)
 
 ### Performance
 - `worker_threads`: Number of worker threads (default: CPU count)
