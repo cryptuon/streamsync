@@ -39,6 +39,10 @@ pub struct ConnectionMetrics {
     pub connection_timeouts: AtomicU64,
     /// Average connection duration (milliseconds)
     pub avg_connection_duration_ms: AtomicU64,
+    /// Number of connections that have closed
+    pub closed_connections: AtomicU64,
+    /// Sum of the durations of all closed connections (milliseconds)
+    pub total_closed_duration_ms: AtomicU64,
     /// Peak concurrent connections
     pub peak_connections: AtomicUsize,
 }
@@ -262,9 +266,17 @@ impl NetworkMetrics {
     pub fn record_connection_closed(&self, duration: Duration) {
         self.connection_metrics.active_connections.fetch_sub(1, Ordering::Relaxed);
 
-        // Update average duration (simple approach)
+        // Average duration is the arithmetic mean over all closed connections
         let duration_ms = duration.as_millis() as u64;
-        self.connection_metrics.avg_connection_duration_ms.store(duration_ms, Ordering::Relaxed);
+        let closed = self.connection_metrics.closed_connections.fetch_add(1, Ordering::Relaxed) + 1;
+        let total = self
+            .connection_metrics
+            .total_closed_duration_ms
+            .fetch_add(duration_ms, Ordering::Relaxed)
+            .saturating_add(duration_ms);
+        self.connection_metrics
+            .avg_connection_duration_ms
+            .store(total / closed, Ordering::Relaxed);
     }
 
     /// Record a connection failure
@@ -479,6 +491,8 @@ impl NetworkMetrics {
         self.connection_metrics.connection_failures.store(0, Ordering::Relaxed);
         self.connection_metrics.connection_timeouts.store(0, Ordering::Relaxed);
         self.connection_metrics.avg_connection_duration_ms.store(0, Ordering::Relaxed);
+        self.connection_metrics.closed_connections.store(0, Ordering::Relaxed);
+        self.connection_metrics.total_closed_duration_ms.store(0, Ordering::Relaxed);
         self.connection_metrics.peak_connections.store(0, Ordering::Relaxed);
 
         self.message_metrics.messages_sent.store(0, Ordering::Relaxed);
@@ -586,6 +600,39 @@ mod tests {
         metrics.record_connection_closed(Duration::from_secs(5));
         let snapshot = metrics.snapshot().await;
         assert_eq!(snapshot.connections.active_connections, 1);
+    }
+
+    #[tokio::test]
+    async fn test_average_connection_duration() {
+        let metrics = NetworkMetrics::new();
+        assert_eq!(metrics.snapshot().await.connections.avg_connection_duration_ms, 0);
+
+        for _ in 0..3 {
+            metrics.record_connection_established();
+        }
+        // Still-open connections do not affect the average
+        assert_eq!(metrics.snapshot().await.connections.avg_connection_duration_ms, 0);
+
+        metrics.record_connection_closed(Duration::from_millis(300));
+        metrics.record_connection_closed(Duration::from_millis(100));
+        let snapshot = metrics.snapshot().await;
+        assert_eq!(snapshot.connections.avg_connection_duration_ms, 200);
+        assert_eq!(snapshot.connections.active_connections, 1);
+
+        // Order of closing does not matter
+        let other = NetworkMetrics::new();
+        other.record_connection_established();
+        other.record_connection_established();
+        other.record_connection_closed(Duration::from_millis(100));
+        other.record_connection_closed(Duration::from_millis(300));
+        assert_eq!(other.snapshot().await.connections.avg_connection_duration_ms, 200);
+
+        // Reset clears the accumulated history
+        metrics.reset().await;
+        assert_eq!(metrics.snapshot().await.connections.avg_connection_duration_ms, 0);
+        metrics.record_connection_established();
+        metrics.record_connection_closed(Duration::from_millis(50));
+        assert_eq!(metrics.snapshot().await.connections.avg_connection_duration_ms, 50);
     }
 
     #[tokio::test]
