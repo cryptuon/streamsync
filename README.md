@@ -132,6 +132,11 @@ cargo build --release --bin streamsync
 ./target/release/streamsync --help                      # all commands: start, gateway, init, status
 ```
 
+All nodes must use the same `sharding.hash_function`. The default `xxhash` uses unseeded XXH3-64
+on UTF-8 key bytes. Virtual nodes use `<node ID>:<zero-based decimal index>` as the key.
+`sha256` uses the first eight digest bytes in big-endian order. When upgrading from `ahash`
+or the old `xxhash` placeholder, update the configuration and rebuild the ring on every node.
+
 ### Tests
 
 `cargo test --workspace` runs about 200 unit and integration tests across the workspace crates. The files under the

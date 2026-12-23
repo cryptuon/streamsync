@@ -107,7 +107,21 @@ pub enum DistributionStrategy {
 pub enum HashFunction {
     Sha256,
     Xxhash,
+    /// Legacy placeholder retained as an alias for Xxhash.
     Murmur3,
+}
+
+impl HashFunction {
+    fn hash(&self, key: &str) -> u64 {
+        match self {
+            Self::Sha256 => {
+                use sha2::{Digest, Sha256};
+                let digest = Sha256::digest(key.as_bytes());
+                u64::from_be_bytes(digest[..8].try_into().unwrap())
+            }
+            Self::Xxhash | Self::Murmur3 => xxhash_rust::xxh3::xxh3_64(key.as_bytes()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -238,7 +252,7 @@ impl DataPlacementManager {
     pub async fn find_shards_for_key(&self, key: &str) -> Vec<String> {
         match &self.strategy {
             DistributionStrategy::Hash { hash_function, num_buckets } => {
-                let hash = self.compute_hash(key, hash_function);
+                let hash = hash_function.hash(key);
                 let bucket = hash % (*num_buckets as u64);
                 vec![format!("shard_{}", bucket)]
             }
@@ -255,7 +269,7 @@ impl DataPlacementManager {
                     .collect()
             }
             DistributionStrategy::ConsistentHash { hash_ring, .. } => {
-                let hash = self.compute_hash(key, &HashFunction::Sha256);
+                let hash = HashFunction::Sha256.hash(key);
                 let position = hash_ring.iter()
                     .position(|entry| entry.hash >= hash)
                     .unwrap_or(0);
@@ -381,45 +395,19 @@ impl DataPlacementManager {
     }
 
     async fn generate_shard_id(&self, key_range: &KeyRange) -> String {
-        format!("shard_{}_{}",
-               self.compute_hash(&key_range.start, &HashFunction::Sha256),
-               Utc::now().timestamp_millis())
+        format!(
+            "shard_{}_{}",
+            HashFunction::Sha256.hash(&key_range.start),
+            Utc::now().timestamp_millis()
+        )
     }
 
     fn generate_shard_id_for_range(&self, range: &KeyRange) -> String {
-        format!("shard_{}_{}",
-               self.compute_hash(&range.start, &HashFunction::Sha256),
-               self.compute_hash(&range.end, &HashFunction::Sha256))
-    }
-
-    fn compute_hash(&self, key: &str, hash_function: &HashFunction) -> u64 {
-        match hash_function {
-            HashFunction::Sha256 => {
-                use sha2::{Sha256, Digest};
-                let mut hasher = Sha256::new();
-                hasher.update(key.as_bytes());
-                let result = hasher.finalize();
-                u64::from_be_bytes([
-                    result[0], result[1], result[2], result[3],
-                    result[4], result[5], result[6], result[7]
-                ])
-            }
-            HashFunction::Xxhash => {
-                use std::collections::hash_map::DefaultHasher;
-                use std::hash::{Hash, Hasher};
-                let mut hasher = DefaultHasher::new();
-                key.hash(&mut hasher);
-                hasher.finish()
-            }
-            HashFunction::Murmur3 => {
-                // Simplified hash for demo
-                use std::collections::hash_map::DefaultHasher;
-                use std::hash::{Hash, Hasher};
-                let mut hasher = DefaultHasher::new();
-                key.hash(&mut hasher);
-                hasher.finish()
-            }
-        }
+        format!(
+            "shard_{}_{}",
+            HashFunction::Sha256.hash(&range.start),
+            HashFunction::Sha256.hash(&range.end)
+        )
     }
 
     fn estimate_record_count(&self, data: &[u8]) -> u64 {
@@ -447,4 +435,22 @@ pub struct ClusterStats {
     pub storage_utilization: f64,
     pub average_shard_size: u64,
     pub replication_factor: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn stable_hash_buckets() {
+        for hash_function in [HashFunction::Xxhash, HashFunction::Murmur3] {
+            let strategy = DistributionStrategy::Hash {
+                hash_function,
+                num_buckets: 256,
+            };
+            let manager = DataPlacementManager::new(ShardingConfig::default(), strategy).unwrap();
+            // XXH3-64("abc") = 0x78af5f94892f3950.
+            assert_eq!(manager.find_shards_for_key("abc").await, ["shard_80"]);
+        }
+    }
 }

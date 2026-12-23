@@ -44,9 +44,7 @@ pub struct ShardConfig {
 pub enum HashFunctionType {
     /// SHA-256 hash function (secure but slower)
     Sha256,
-    /// AHash (fast, non-cryptographic)
-    AHash,
-    /// xxHash (very fast, good distribution)
+    /// Unseeded XXH3-64 on raw key bytes
     XxHash,
 }
 
@@ -57,7 +55,7 @@ impl Default for ShardConfig {
             replication_factor: 3,
             migration_timeout_ms: 30_000,
             max_concurrent_migrations: 4,
-            hash_function: HashFunctionType::AHash,
+            hash_function: HashFunctionType::XxHash,
             auto_rebalance: true,
             rebalance_threshold: 0.1, // 10% imbalance
             migration_batch_size: 1000,
@@ -85,7 +83,7 @@ impl ShardConfig {
             replication_factor: 1,
             migration_timeout_ms: 1_000,
             max_concurrent_migrations: 1,
-            hash_function: HashFunctionType::AHash,
+            hash_function: HashFunctionType::XxHash,
             auto_rebalance: false,
             rebalance_threshold: 0.2,
             migration_batch_size: 100,
@@ -323,7 +321,7 @@ mod tests {
         assert!(config.validate().is_ok());
         assert_eq!(config.virtual_nodes, 150);
         assert_eq!(config.replication_factor, 3);
-        assert_eq!(config.hash_function, HashFunctionType::AHash);
+        assert_eq!(config.hash_function, HashFunctionType::XxHash);
         assert!(config.auto_rebalance);
     }
 
