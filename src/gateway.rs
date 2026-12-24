@@ -508,6 +508,11 @@ pub async fn charge_for_request(
         token,
     );
 
+    // A free-tier request costs nothing and is not charged.
+    if cost.total_cost == 0.0 {
+        return Ok(true);
+    }
+
     match economics.charge_request(user_id, cost).await {
         Ok(charged) => {
             if charged {

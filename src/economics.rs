@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::broadcast;
 use uuid::Uuid;
-use anyhow::Result;
+use anyhow::{bail, Result};
 
 /// Payment token types supported by the network
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -112,6 +112,21 @@ pub struct EconomicsManager {
     revenue_sharing: RevenueSharing,
     event_sender: broadcast::Sender<EconomicsEvent>,
     pending_distributions: HashMap<PaymentToken, f64>,
+}
+
+/// Lowest request priority; lower values are raised to it.
+pub const MIN_PRIORITY: f32 = 0.5;
+/// Highest request priority; higher values are lowered to it.
+pub const MAX_PRIORITY: f32 = 2.0;
+
+/// The priority pricing uses: `priority` within `MIN_PRIORITY..=MAX_PRIORITY`, and normal
+/// priority (1.0) for a value that is not a number.
+pub fn clamp_priority(priority: f32) -> f32 {
+    if priority.is_nan() {
+        1.0
+    } else {
+        priority.clamp(MIN_PRIORITY, MAX_PRIORITY)
+    }
 }
 
 impl EconomicsManager {
@@ -250,8 +265,10 @@ impl EconomicsManager {
         // Data size multiplier (larger responses cost more)
         let data_size_multiplier = 1.0 + (data_size_kb as f64 / 1000.0) * 0.1;
 
-        // Priority multiplier (higher priority costs more)
-        let priority_multiplier = 1.0 + (priority as f64 - 1.0) * 0.5;
+        // Priority multiplier (higher priority costs more). Outside the documented range a
+        // priority of -1 or less made the multiplier zero or negative, so the charge was free
+        // or credited the user.
+        let priority_multiplier = 1.0 + (clamp_priority(priority) as f64 - 1.0) * 0.5;
 
         let total_cost = base_cost * complexity_multiplier * data_size_multiplier * priority_multiplier;
 
@@ -266,7 +283,14 @@ impl EconomicsManager {
     }
 
     /// Charge user for request
+    ///
+    /// A total that is not a positive, finite amount is an error, returned before any balance,
+    /// spending, usage or pending distribution changes. Free-tier requests cost nothing and are
+    /// not charged.
     pub async fn charge_request(&mut self, user_id: Uuid, cost: RequestCost) -> Result<bool> {
+        if !(cost.total_cost.is_finite() && cost.total_cost > 0.0) {
+            bail!("refusing to charge a non-positive or non-finite total: {}", cost.total_cost);
+        }
         if let Some(account) = self.user_accounts.get_mut(&user_id) {
             let current_credits = account.credits.get(&cost.token).cloned().unwrap_or(0.0);
 
@@ -370,5 +394,87 @@ impl EconomicsManager {
         stats.insert("tier_distribution".to_string(), serde_json::to_value(tier_distribution).unwrap());
 
         stats
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manager_with_user(tier: &str, credits: f64) -> (EconomicsManager, Uuid) {
+        let (mut manager, _events) = EconomicsManager::new();
+        let user_id = Uuid::new_v4();
+        let account = UserAccount {
+            user_id,
+            api_key: String::new(),
+            credits: HashMap::from([(PaymentToken::STRM, credits)]),
+            tier: tier.to_string(),
+            monthly_usage: 0,
+            last_reset: 0,
+            total_spent: HashMap::new(),
+        };
+        manager.user_accounts.insert(user_id, account);
+        (manager, user_id)
+    }
+
+    fn cost(manager: &EconomicsManager, priority: f32) -> RequestCost {
+        manager.calculate_request_cost("get_transaction", 0, priority, "basic", PaymentToken::STRM)
+    }
+
+    #[test]
+    fn normal_priority_keeps_its_price() {
+        let (manager, _) = manager_with_user("basic", 1.0);
+        let c = cost(&manager, 1.0);
+        assert_eq!(c.priority_multiplier, 1.0);
+        assert_eq!(c.total_cost, 0.001);
+    }
+
+    #[test]
+    fn zero_and_negative_priorities_cost_the_lowest_priority() {
+        let (manager, _) = manager_with_user("basic", 1.0);
+        let lowest = cost(&manager, MIN_PRIORITY);
+        for priority in [0.0, -1.0, -3.0, f32::NEG_INFINITY] {
+            let c = cost(&manager, priority);
+            assert!(c.total_cost > 0.0, "priority {priority} priced at {}", c.total_cost);
+            assert_eq!(c.total_cost, lowest.total_cost, "priority {priority}");
+        }
+    }
+
+    #[test]
+    fn priorities_above_the_range_cost_the_highest_priority() {
+        let (manager, _) = manager_with_user("basic", 1.0);
+        assert_eq!(cost(&manager, 50.0).total_cost, cost(&manager, MAX_PRIORITY).total_cost);
+        assert_eq!(cost(&manager, f32::INFINITY).total_cost, cost(&manager, MAX_PRIORITY).total_cost);
+    }
+
+    #[test]
+    fn a_nan_priority_is_priced_as_normal() {
+        let (manager, _) = manager_with_user("basic", 1.0);
+        assert_eq!(cost(&manager, f32::NAN).total_cost, cost(&manager, 1.0).total_cost);
+    }
+
+    #[tokio::test]
+    async fn invalid_totals_are_refused_before_anything_changes() {
+        let (mut manager, user_id) = manager_with_user("basic", 1.0);
+        let valid = cost(&manager, 1.0);
+        for total in [0.0, -0.001, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let attempt = RequestCost { total_cost: total, ..valid.clone() };
+            assert!(manager.charge_request(user_id, attempt).await.is_err(), "total {total}");
+        }
+        let account = manager.get_account(&user_id).unwrap();
+        assert_eq!(account.credits.get(&PaymentToken::STRM), Some(&1.0));
+        assert_eq!(account.total_spent.get(&PaymentToken::STRM), None);
+        assert_eq!(account.monthly_usage, 0);
+        assert!(!manager.pending_distributions.contains_key(&PaymentToken::STRM));
+    }
+
+    #[tokio::test]
+    async fn a_valid_total_is_charged() {
+        let (mut manager, user_id) = manager_with_user("basic", 1.0);
+        let c = cost(&manager, 1.0);
+        assert!(manager.charge_request(user_id, c.clone()).await.unwrap());
+        let account = manager.get_account(&user_id).unwrap();
+        assert_eq!(account.credits.get(&PaymentToken::STRM), Some(&(1.0 - c.total_cost)));
+        assert_eq!(account.monthly_usage, 1);
+        assert_eq!(manager.pending_distributions.get(&PaymentToken::STRM), Some(&c.total_cost));
     }
 }

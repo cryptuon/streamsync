@@ -23,7 +23,9 @@ pub struct LightClientConfig {
 pub struct QueryRequest {
     pub query_type: String,
     pub parameters: HashMap<String, serde_json::Value>,
-    pub priority: f32, // 1.0 = normal, 2.0 = high, 0.5 = low
+    /// 1.0 = normal, 2.0 = high, 0.5 = low. Pricing clamps it to `0.5..=2.0`
+    /// (`economics::clamp_priority`).
+    pub priority: f32,
 }
 
 /// Query response from StreamSync network

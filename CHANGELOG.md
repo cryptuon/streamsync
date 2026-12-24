@@ -25,6 +25,7 @@ No version has been tagged yet. StreamSync is pre-devnet: the coordination libra
 
 ### Fixed
 
+- Request pricing clamps priority to `0.5..=2.0`, so a priority of -1 or lower no longer prices a paid request at zero or credits the user, and `charge_request` refuses a non-positive or non-finite total before it changes any balance, spending, usage or pending distribution (#61).
 - Settlement never reports fake settlements or drops rewards.
 - Benchmarks compile.
 
