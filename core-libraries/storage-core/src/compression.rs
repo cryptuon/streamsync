@@ -2,9 +2,12 @@ use anyhow::{anyhow, Result};
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
-use tracing::{debug, warn};
+use tracing::debug;
 
 use crate::config::CompressionType;
+
+const STORED: u8 = 0;
+const GZIP: u8 = 1;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CompressionStats {
@@ -19,18 +22,32 @@ pub struct CompressionStats {
 pub struct CompressionEngine {
     algorithm: CompressionType,
     level: u32,
+    max_decompressed_size: usize,
 }
 
 impl CompressionEngine {
     pub fn new(algorithm: CompressionType) -> Self {
-        let level = match algorithm {
-            CompressionType::None => 0,
-            CompressionType::Gzip => 6,
-            CompressionType::Zstd => 3,
-            CompressionType::Lz4 => 1,
-        };
+        Self {
+            algorithm,
+            level: 6,
+            max_decompressed_size: 64 * 1024 * 1024,
+        }
+    }
 
-        Self { algorithm, level }
+    /// Limit output when no exact size is supplied. Defaults to 64 MiB.
+    pub fn with_max_decompressed_size(mut self, bytes: usize) -> Self {
+        self.max_decompressed_size = bytes;
+        self
+    }
+
+    fn ensure_supported(&self) -> Result<()> {
+        match self.algorithm {
+            CompressionType::None | CompressionType::Gzip => Ok(()),
+            CompressionType::Zstd | CompressionType::Lz4 => Err(anyhow!(
+                "Unsupported compression algorithm: {:?}",
+                self.algorithm
+            )),
+        }
     }
 
     pub fn with_level(mut self, level: u32) -> Self {
@@ -42,46 +59,14 @@ impl CompressionEngine {
         let start_time = std::time::Instant::now();
         let original_size = data.len() as u64;
 
-        // Skip compression for small data (< 100 bytes) as compression overhead
-        // exceeds any potential savings. Gzip has ~18 bytes of header/footer overhead.
-        if data.len() < 100 && self.algorithm != CompressionType::None {
-            debug!("Skipping compression for small data ({} bytes)", data.len());
-            return Ok((
-                data.to_vec(),
-                CompressionStats {
-                    original_size,
-                    compressed_size: original_size,
-                    compression_ratio: 1.0,
-                    compression_time_ms: start_time.elapsed().as_millis(),
-                    decompression_time_ms: 0,
-                },
-            ));
-        }
-
-        let compressed_data = match self.algorithm {
-            CompressionType::None => {
-                return Ok((
-                    data.to_vec(),
-                    CompressionStats {
-                        original_size,
-                        compressed_size: original_size,
-                        compression_ratio: 1.0,
-                        compression_time_ms: 0,
-                        decompression_time_ms: 0,
-                    },
-                ));
-            }
-            CompressionType::Gzip => self.compress_gzip(data)?,
-            CompressionType::Zstd => {
-                // For simplicity, fall back to gzip
-                warn!("Zstd not implemented, falling back to gzip");
-                self.compress_gzip(data)?
-            }
-            CompressionType::Lz4 => {
-                // For simplicity, fall back to gzip
-                warn!("Lz4 not implemented, falling back to gzip");
-                self.compress_gzip(data)?
-            }
+        self.ensure_supported()?;
+        let compressed_data = if self.algorithm == CompressionType::Gzip && data.len() >= 100 {
+            self.compress_gzip(data)?
+        } else {
+            let mut frame = Vec::with_capacity(data.len() + 1);
+            frame.push(STORED);
+            frame.extend_from_slice(data);
+            frame
         };
 
         let compression_time = start_time.elapsed().as_millis();
@@ -109,25 +94,24 @@ impl CompressionEngine {
         ))
     }
 
-    pub fn decompress(&self, data: &[u8], expected_size: Option<usize>) -> Result<(Vec<u8>, CompressionStats)> {
+    pub fn decompress(
+        &self,
+        data: &[u8],
+        expected_size: Option<usize>,
+    ) -> Result<(Vec<u8>, CompressionStats)> {
         let start_time = std::time::Instant::now();
         let compressed_size = data.len() as u64;
 
-        // Check if data is actually gzip-compressed (magic bytes: 0x1f, 0x8b)
-        // Data that was too small to compress won't have these headers
-        let is_gzip_compressed = data.len() >= 2 && data[0] == 0x1f && data[1] == 0x8b;
-
-        let decompressed_data = match self.algorithm {
-            CompressionType::None => data.to_vec(),
-            CompressionType::Gzip | CompressionType::Zstd | CompressionType::Lz4 => {
-                if is_gzip_compressed {
-                    self.decompress_gzip(data)?
-                } else {
-                    // Data wasn't actually compressed (e.g., too small), return as-is
-                    debug!("Data not gzip-compressed, returning as-is");
-                    data.to_vec()
-                }
-            }
+        self.ensure_supported()?;
+        let (&tag, payload) = data
+            .split_first()
+            .ok_or_else(|| anyhow!("Missing compression header"))?;
+        let limit = expected_size.unwrap_or(self.max_decompressed_size);
+        let decompressed_data = match tag {
+            STORED if payload.len() <= limit => payload.to_vec(),
+            STORED => return Err(anyhow!("Stored size exceeds limit of {limit} bytes")),
+            GZIP => self.decompress_gzip(payload, limit)?,
+            _ => return Err(anyhow!("Unknown compression header: {tag}")),
         };
 
         let decompression_time = start_time.elapsed().as_millis();
@@ -177,24 +161,22 @@ impl CompressionEngine {
     }
 
     fn compress_gzip(&self, data: &[u8]) -> Result<Vec<u8>> {
-        let mut encoder = GzEncoder::new(Vec::new(), Compression::new(self.level));
+        let mut encoder = GzEncoder::new(vec![GZIP], Compression::new(self.level));
         encoder.write_all(data)?;
-        let compressed = encoder.finish()?;
-        Ok(compressed)
+        Ok(encoder.finish()?)
     }
 
-    fn decompress_gzip(&self, data: &[u8]) -> Result<Vec<u8>> {
-        let mut decoder = GzDecoder::new(data);
+    fn decompress_gzip(&self, data: &[u8], limit: usize) -> Result<Vec<u8>> {
+        let mut decoder = GzDecoder::new(data).take((limit as u64).saturating_add(1));
         let mut decompressed = Vec::new();
         decoder.read_to_end(&mut decompressed)?;
+        if decompressed.len() > limit {
+            return Err(anyhow!("Decompressed size exceeds limit of {limit} bytes"));
+        }
         Ok(decompressed)
     }
 
     pub fn estimate_compression_ratio(&self, sample_data: &[u8]) -> Result<f64> {
-        if sample_data.len() < 100 {
-            return Ok(1.0); // No compression benefit for very small data
-        }
-
         // Take a sample of the data to estimate compression
         let sample_size = std::cmp::min(sample_data.len(), 1024);
         let sample = &sample_data[..sample_size];
@@ -237,7 +219,10 @@ impl BatchCompressor {
         Ok(compressed_data)
     }
 
-    pub async fn decompress_records(&self, compressed_data: &[u8]) -> Result<Vec<serde_json::Value>> {
+    pub async fn decompress_records(
+        &self,
+        compressed_data: &[u8],
+    ) -> Result<Vec<serde_json::Value>> {
         // Decompress the data
         let (decompressed_data, _stats) = self.engine.decompress(compressed_data, None)?;
 
@@ -252,6 +237,74 @@ impl BatchCompressor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn roundtrip_bytes(data in proptest::collection::vec(any::<u8>(), 0..512)) {
+            let prefixed = [b"\x1f\x8b".as_slice(), &data].concat();
+            for algorithm in [CompressionType::None, CompressionType::Gzip] {
+                let engine = CompressionEngine::new(algorithm);
+                for input in [&data, &prefixed] {
+                    let (frame, _) = engine.compress(input).unwrap();
+                    let (decoded, _) = engine.decompress(&frame, Some(input.len())).unwrap();
+                    prop_assert_eq!(&decoded, input);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_unsupported_algorithms() {
+        for algorithm in [CompressionType::Zstd, CompressionType::Lz4] {
+            let engine = CompressionEngine::new(algorithm);
+            assert!(engine.compress(&[]).is_err());
+            assert!(engine.compress(&[0; 100]).is_err());
+            assert!(engine.decompress(&[0], None).is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_frames() {
+        let engine = CompressionEngine::new(CompressionType::Gzip);
+        assert!(engine.decompress(&[], None).is_err());
+        assert!(engine.decompress(&[2], None).is_err());
+        assert!(engine.decompress(&[1], None).is_err());
+    }
+
+    #[test]
+    fn stops_gzip_expansion_at_limit() {
+        const LIMIT: usize = 1024 * 1024;
+        let engine = CompressionEngine::new(CompressionType::Gzip);
+        let (mut frame, _) = engine.compress(&vec![0; 10 * LIMIT]).unwrap();
+        assert_eq!(frame[0], GZIP);
+        let limited = engine.clone().with_max_decompressed_size(LIMIT);
+        assert!(limited.decompress(&frame, None).is_err());
+        let error = engine.decompress(&frame, Some(LIMIT)).unwrap_err();
+        assert!(error.to_string().contains("exceeds limit"));
+
+        // A bounded decoder stops before it can observe a missing gzip trailer.
+        frame.truncate(frame.len() - 8);
+        let error = engine.decompress(&frame, Some(LIMIT)).unwrap_err();
+        assert!(error.to_string().contains("exceeds limit"));
+    }
+
+    #[test]
+    fn respects_size_boundaries() {
+        let engine = CompressionEngine::new(CompressionType::Gzip).with_max_decompressed_size(100);
+        let (frame, _) = engine.compress(&[0; 100]).unwrap();
+        assert_eq!(engine.decompress(&frame, None).unwrap().0.len(), 100);
+        assert!(engine.decompress(&frame, Some(101)).is_err());
+        assert!(engine.decompress(&[STORED; 102], None).is_err());
+        assert_eq!(
+            engine
+                .decompress(&[STORED; 102], Some(101))
+                .unwrap()
+                .0
+                .len(),
+            101
+        );
+    }
 
     #[tokio::test]
     async fn test_compression_roundtrip() {
@@ -259,10 +312,16 @@ mod tests {
         let original_data = b"Hello, world! This is some test data for compression.";
 
         let (compressed, compress_stats) = engine.compress(original_data).unwrap();
-        let (decompressed, _decompress_stats) = engine.decompress(&compressed, Some(original_data.len())).unwrap();
+        let (decompressed, _decompress_stats) = engine
+            .decompress(&compressed, Some(original_data.len()))
+            .unwrap();
 
         assert_eq!(original_data.as_ref(), decompressed.as_slice());
-        assert!(compress_stats.compressed_size <= compress_stats.original_size);
+        assert_eq!(compressed[0], STORED);
+        assert_eq!(
+            compress_stats.compressed_size,
+            compress_stats.original_size + 1
+        );
     }
 
     #[tokio::test]
