@@ -128,10 +128,11 @@ impl Migration {
         }
     }
 
-    /// Get migration progress as a percentage (0.0 to 1.0)
+    /// Get migration progress as a fraction in `0.0..=1.0`, or `None` if the total is unknown.
+    /// A zero total counts as complete.
     pub fn progress(&self) -> Option<f64> {
         self.total_keys.map(|total| {
-            if total == 0 {
+            if self.keys_migrated >= total {
                 1.0
             } else {
                 self.keys_migrated as f64 / total as f64
@@ -610,6 +611,41 @@ mod tests {
         assert!(!migration.is_active());
         assert!(migration.is_finished());
         assert!(migration.duration().is_some());
+    }
+
+    #[test]
+    fn test_migration_progress_boundaries() {
+        for (migrated, total, expected) in [
+            (5, None, None),
+            (0, Some(0), Some(1.0)),
+            (0, Some(100), Some(0.0)),
+            (100, Some(100), Some(1.0)),
+            (125, Some(100), Some(1.0)),
+        ] {
+            let mut migration =
+                Migration::new((100, 200), NodeId::new("source"), NodeId::new("dest"));
+            migration.update_progress(migrated, total);
+
+            assert_eq!(
+                migration.progress(),
+                expected,
+                "migrated={migrated}, total={total:?}"
+            );
+            assert_eq!(migration.keys_migrated, migrated);
+            assert_eq!(migration.total_keys, total);
+        }
+    }
+
+    #[test]
+    fn test_migration_progress_after_total_decreases() {
+        let mut migration = Migration::new((100, 200), NodeId::new("source"), NodeId::new("dest"));
+        migration.update_progress(75, Some(100));
+        assert_eq!(migration.progress(), Some(0.75));
+
+        migration.update_progress(75, Some(50));
+        assert_eq!(migration.progress(), Some(1.0));
+        assert_eq!(migration.keys_migrated, 75);
+        assert_eq!(migration.total_keys, Some(50));
     }
 
     #[test]
