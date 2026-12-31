@@ -106,6 +106,13 @@ the racing result match is plain JSON equality.
 | Reproducible end-to-end latency benchmark | 📋 planned | [#5](https://github.com/cryptuon/streamsync/issues/5) |
 | Archive-node backfill from Old Faithful | 📋 planned | [#33](https://github.com/cryptuon/streamsync/issues/33) |
 
+### Storage compression
+
+`storage-core` prefixes each record with one byte (`0` for stored bytes, `1` for gzip).
+Older unframed records require re-encoding. Gzip is the default. Selecting Zstd or Lz4
+returns an error. Decoding uses the exact expected size when supplied and otherwise
+limits output to 64 MiB, configurable with `CompressionEngine::with_max_decompressed_size`.
+
 ## Quick start
 
 Prerequisites: Rust stable (edition 2021) and `cmake` (the `nng` crate builds NNG from source). The Solana 2.x client
@@ -145,7 +152,7 @@ top-level `tests/` directory are not part of any crate and do not run yet.
 | `distributed-duckdb` | Distributed query coordination | 8 |
 | `idl-sync` | Behavioral IDL generation | 18 |
 | `zk-reconstruction` | Compressed account recovery | 16 |
-| `storage-core` | Compression, batch I/O | 3 |
+| `storage-core` | Compression, batch I/O | 8 |
 | `solana-indexer` | RPC client, parsing | 6 |
 | `program-parser` | SPL/Metaplex parsing | 0 |
 

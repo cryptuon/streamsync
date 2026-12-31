@@ -97,7 +97,7 @@ pub struct StorageSettings {
     pub cache_size_mb: usize,
     /// Data retention period in days
     pub retention_days: u32,
-    /// Compression algorithm (none, gzip, lz4)
+    /// Compression algorithm (none, gzip)
     pub compression: String,
     /// Batch size for database writes
     pub batch_size: usize,
@@ -177,7 +177,9 @@ impl NodeConfig {
 
         // Validate replication factor
         if self.sharding.replication_factor == 0 || self.sharding.replication_factor > 10 {
-            return Err(anyhow::anyhow!("Replication factor must be between 1 and 10"));
+            return Err(anyhow::anyhow!(
+                "Replication factor must be between 1 and 10"
+            ));
         }
 
         // Validate performance settings
