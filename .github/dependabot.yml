@@ -16,4 +16,8 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    ignore:
+      # bincode 3.0.0 is a tombstone release (only a compile_error!); the crate is unmaintained.
+      - dependency-name: bincode
+        versions: [">= 3"]
     open-pull-requests-limit: 5
