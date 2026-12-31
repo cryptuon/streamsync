@@ -38,7 +38,10 @@ pub enum ParseError {
     },
 
     #[error("Serialization error: {0}")]
-    Serialization(#[from] bincode::Error),
+    Serialization(#[from] bincode::error::EncodeError),
+
+    #[error("Deserialization error: {0}")]
+    Deserialization(#[from] bincode::error::DecodeError),
 
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),

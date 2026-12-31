@@ -59,7 +59,7 @@ where
     T: Serialize + for<'de> Deserialize<'de> + Send + Sync,
 {
     async fn encode(&self, message: &T) -> Result<Vec<u8>> {
-        let data = bincode::serialize(message).map_err(|e| NetworkError::SerializationError {
+        let data = bincode::serde::encode_to_vec(message, bincode::config::legacy()).map_err(|e| NetworkError::SerializationError {
             reason: format!("bincode error: {}", e),
         })?;
 
@@ -87,7 +87,7 @@ where
             }
         }
 
-        bincode::deserialize(data).map_err(|e| NetworkError::DeserializationError {
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).map_err(|e| NetworkError::DeserializationError {
             reason: format!("bincode error: {}", e),
         })
     }

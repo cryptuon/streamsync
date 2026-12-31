@@ -46,14 +46,14 @@ impl NetworkMessage {
 
     /// Serialize message to bytes
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        bincode::serialize(self).map_err(|e| NetworkError::SerializationError {
+        bincode::serde::encode_to_vec(self, bincode::config::legacy()).map_err(|e| NetworkError::SerializationError {
             reason: e.to_string(),
         })
     }
 
     /// Deserialize message from bytes
     pub fn from_bytes(data: &[u8]) -> Result<Self> {
-        bincode::deserialize(data).map_err(|e| NetworkError::DeserializationError {
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).map_err(|e| NetworkError::DeserializationError {
             reason: e.to_string(),
         })
     }

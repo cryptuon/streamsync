@@ -448,7 +448,7 @@ impl PBFTConsensus {
     async fn compute_digest(&self, proposal: &ConsensusProposal) -> String {
         use sha2::{Sha256, Digest};
 
-        let data = bincode::serialize(proposal).unwrap_or_default();
+        let data = bincode::serde::encode_to_vec(proposal, bincode::config::legacy()).unwrap_or_default();
         let mut hasher = Sha256::new();
         hasher.update(&data);
         hex::encode(hasher.finalize())

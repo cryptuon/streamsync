@@ -175,7 +175,7 @@ impl Peer {
                 }
 
                 // Serialize and send message
-                match bincode::serialize(&message) {
+                match bincode::serde::encode_to_vec(&message, bincode::config::legacy()) {
                     Ok(data) => {
                         let socket = socket.read().await;
                         if let Err((_msg, err)) = socket.send(&data) {
@@ -245,7 +245,7 @@ impl Peer {
                 let socket = socket.read().await;
                 match socket.recv() {
                     Ok(data) => {
-                        match bincode::deserialize::<NetworkMessage>(&data) {
+                        match bincode::serde::decode_from_slice::<NetworkMessage, _>(&data, bincode::config::legacy()).map(|(v, _)| v) {
                             Ok(message) => {
                                 handler(message);
                             }

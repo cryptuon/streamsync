@@ -107,12 +107,12 @@ impl NodeDiscovery {
             known_peers: self.get_peers().await,
         };
 
-        let request_data = bincode::serialize(&request)?;
+        let request_data = bincode::serde::encode_to_vec(&request, bincode::config::legacy())?;
         socket.send(&request_data).map_err(|(_msg, e)| anyhow::anyhow!("Send failed: {:?}", e))?;
 
         // Wait for response
         let response_data = socket.recv()?;
-        let response: NetworkMessage = bincode::deserialize(&response_data)?;
+        let response: NetworkMessage = bincode::serde::decode_from_slice(&response_data, bincode::config::legacy()).map(|(v, _)| v)?;
 
         match response {
             NetworkMessage::PeerDiscoveryResponse { peers, .. } => {
@@ -152,7 +152,7 @@ impl NodeDiscovery {
         };
 
         if let Some(socket) = &self.discovery_socket {
-            let data = bincode::serialize(&announcement)?;
+            let data = bincode::serde::encode_to_vec(&announcement, bincode::config::legacy())?;
             socket.send(&data).map_err(|(_msg, e)| anyhow::anyhow!("Send failed: {:?}", e))?;
         }
 
