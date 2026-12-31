@@ -1,5 +1,6 @@
 //! Replication management for fault tolerance
 
+use crate::hash_ring::{create_hash_function, HashFunction};
 use crate::{NodeId, Result, ShardConfig, ShardError};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -314,6 +315,7 @@ impl ReplicationResult {
 pub struct ReplicationManager {
     /// Configuration
     config: ShardConfig,
+    hasher: Box<dyn HashFunction>,
     /// Replication groups by hash range
     replication_groups: Arc<RwLock<HashMap<(u64, u64), ReplicationGroup>>>,
     /// Replica health tracking
@@ -324,6 +326,7 @@ impl ReplicationManager {
     /// Create a new replication manager
     pub fn new(config: ShardConfig) -> Self {
         Self {
+            hasher: create_hash_function(config.hash_function),
             config,
             replication_groups: Arc::new(RwLock::new(HashMap::new())),
             replica_health: Arc::new(RwLock::new(HashMap::new())),
@@ -626,12 +629,7 @@ impl ReplicationManager {
 
     /// Hash a key to determine its location
     fn hash_key(&self, key: &str) -> u64 {
-        // Simple hash function for demonstration
-        // In practice, would use the same hash function as the consistent hash ring
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        key.hash(&mut hasher);
-        hasher.finish()
+        self.hasher.hash(key.as_bytes())
     }
 
     /// Simulate writing to a replica (placeholder)
@@ -671,6 +669,20 @@ pub struct ReplicationHealthReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replica_ranges_use_configured_hash() {
+        let mut config = ShardConfig::default();
+        assert_eq!(
+            ReplicationManager::new(config.clone()).hash_key("abc"),
+            0x78af_5f94_892f_3950
+        );
+        config.hash_function = crate::config::HashFunctionType::Sha256;
+        assert_eq!(
+            ReplicationManager::new(config).hash_key("abc"),
+            0xba78_16bf_8f01_cfea
+        );
+    }
 
     #[test]
     fn test_replica_info() {

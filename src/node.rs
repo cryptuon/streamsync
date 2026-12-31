@@ -502,7 +502,7 @@ impl StreamSyncNode {
     /// Parse hash function string to enum
     fn parse_hash_function(&self, hash_func: &str) -> Result<HashFunctionType> {
         match hash_func.to_lowercase().as_str() {
-            "ahash" => Ok(HashFunctionType::AHash),
+            "xxhash" => Ok(HashFunctionType::XxHash),
             "sha256" => Ok(HashFunctionType::Sha256),
             _ => Err(anyhow::anyhow!("Unsupported hash function: {}", hash_func)),
         }

@@ -27,7 +27,7 @@ enable_fast_recovery = true
 [sharding]
 virtual_nodes = 150
 replication_factor = 3
-hash_function = "ahash"
+hash_function = "xxhash"
 auto_rebalance = true
 rebalance_threshold = 0.2
 migration_batch_size = 100

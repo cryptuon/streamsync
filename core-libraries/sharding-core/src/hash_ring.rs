@@ -1,11 +1,9 @@
 //! Consistent hash ring implementation
 
 use crate::{config::HashFunctionType, node::VirtualNode, NodeId, Result, ShardError};
-use ahash::AHasher;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
-use std::hash::{Hash, Hasher};
 
 /// Trait for hash functions used in consistent hashing
 pub trait HashFunction: Send + Sync {
@@ -37,33 +35,13 @@ impl HashFunction for Sha256HashFunction {
     }
 }
 
-/// AHash function implementation (fast, non-cryptographic)
-#[derive(Debug, Clone)]
-pub struct AHashFunction;
-
-impl HashFunction for AHashFunction {
-    fn hash(&self, key: &[u8]) -> u64 {
-        let mut hasher = AHasher::default();
-        key.hash(&mut hasher);
-        hasher.finish()
-    }
-
-    fn name(&self) -> &'static str {
-        "ahash"
-    }
-}
-
-/// xxHash function implementation (placeholder - would need xxhash crate)
+/// Unseeded XXH3-64 over the exact key bytes, without a length prefix.
 #[derive(Debug, Clone)]
 pub struct XxHashFunction;
 
 impl HashFunction for XxHashFunction {
     fn hash(&self, key: &[u8]) -> u64 {
-        // Placeholder implementation using AHash for now
-        // In production, would use proper xxHash implementation
-        let mut hasher = AHasher::default();
-        key.hash(&mut hasher);
-        hasher.finish()
+        xxhash_rust::xxh3::xxh3_64(key)
     }
 
     fn name(&self) -> &'static str {
@@ -75,7 +53,6 @@ impl HashFunction for XxHashFunction {
 pub fn create_hash_function(hash_type: HashFunctionType) -> Box<dyn HashFunction> {
     match hash_type {
         HashFunctionType::Sha256 => Box::new(Sha256HashFunction),
-        HashFunctionType::AHash => Box::new(AHashFunction),
         HashFunctionType::XxHash => Box::new(XxHashFunction),
     }
 }
@@ -394,6 +371,13 @@ impl ConsistentHashRing {
         let mut ring = Self::new(state.hash_function);
 
         for virtual_node in state.virtual_nodes {
+            // The former AHash bincode tag now denotes XxHash. Reject stale positions.
+            let key = format!("{}:{}", virtual_node.node_id.as_str(), virtual_node.index);
+            if ring.hasher.hash(key.as_bytes()) != virtual_node.hash {
+                return Err(ShardError::DeserializationError {
+                    reason: "Virtual node hash mismatch, rebuild the ring".to_string(),
+                });
+            }
             ring.ring.insert(virtual_node.hash, virtual_node);
         }
 
@@ -414,31 +398,51 @@ mod tests {
 
     #[test]
     fn test_hash_functions() {
-        let sha256 = Sha256HashFunction;
-        let ahash = AHashFunction;
-        let xxhash = XxHashFunction;
+        assert_eq!(Sha256HashFunction.hash(b"abc"), 0xba78_16bf_8f01_cfea);
+        assert_eq!(XxHashFunction.hash(b"abc"), 0x78af_5f94_892f_3950);
+        assert_eq!(Sha256HashFunction.name(), "sha256");
+        assert_eq!(XxHashFunction.name(), "xxhash");
+    }
 
-        let key = b"test_key";
+    #[test]
+    fn default_ring_known_placements() {
+        let mut ring = ConsistentHashRing::new(crate::config::ShardConfig::default().hash_function);
+        for node in ["alpha", "beta", "gamma"] {
+            ring.add_node(NodeId::new(node), 4).unwrap();
+        }
 
-        // Test that different functions produce different results
-        let sha256_hash = sha256.hash(key);
-        let ahash_hash = ahash.hash(key);
-        let xxhash_hash = xxhash.hash(key);
+        for (key, expected) in [
+            ("", "alpha"),
+            ("abc", "gamma"),
+            ("東京", "alpha"),
+            ("key4", "beta"),
+            ("key5", "beta"),
+            ("key6", "gamma"),
+        ] {
+            assert_eq!(
+                ring.get_node(key).unwrap().as_str(),
+                expected,
+                "key {key:?}"
+            );
+        }
+    }
 
-        // They should be deterministic
-        assert_eq!(sha256.hash(key), sha256_hash);
-        assert_eq!(ahash.hash(key), ahash_hash);
-        assert_eq!(xxhash.hash(key), xxhash_hash);
-
-        // Names should be correct
-        assert_eq!(sha256.name(), "sha256");
-        assert_eq!(ahash.name(), "ahash");
-        assert_eq!(xxhash.name(), "xxhash");
+    #[test]
+    fn reject_stale_ring_positions() {
+        let state = HashRingState {
+            virtual_nodes: vec![VirtualNode::new(0, NodeId::new("alpha"), 0)],
+            hash_function: HashFunctionType::XxHash,
+        };
+        let bytes = bincode::serialize(&state).unwrap();
+        assert!(matches!(
+            ConsistentHashRing::deserialize(&bytes),
+            Err(ShardError::DeserializationError { .. })
+        ));
     }
 
     #[test]
     fn test_empty_ring() {
-        let ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let ring = ConsistentHashRing::new(HashFunctionType::XxHash);
 
         assert!(ring.is_empty());
         assert_eq!(ring.virtual_node_count(), 0);
@@ -450,7 +454,7 @@ mod tests {
 
     #[test]
     fn test_single_node() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node_id = NodeId::new("node1");
 
         let virtual_hashes = ring.add_node(node_id.clone(), 3).unwrap();
@@ -466,7 +470,7 @@ mod tests {
 
     #[test]
     fn test_multiple_nodes() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
         let node2 = NodeId::new("node2");
         let node3 = NodeId::new("node3");
@@ -499,7 +503,7 @@ mod tests {
 
     #[test]
     fn test_replication() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
         let node2 = NodeId::new("node2");
         let node3 = NodeId::new("node3");
@@ -524,7 +528,7 @@ mod tests {
 
     #[test]
     fn test_node_removal() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
         let node2 = NodeId::new("node2");
 
@@ -546,7 +550,7 @@ mod tests {
 
     #[test]
     fn test_node_ranges() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
 
         ring.add_node(node1.clone(), 2).unwrap();
@@ -564,7 +568,7 @@ mod tests {
 
     #[test]
     fn test_affected_ranges() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
 
         ring.add_node(node1, 2).unwrap();
@@ -576,7 +580,7 @@ mod tests {
 
     #[test]
     fn test_ring_balance() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
         let node2 = NodeId::new("node2");
 
@@ -597,7 +601,7 @@ mod tests {
 
     #[test]
     fn test_node_distribution() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
         let node2 = NodeId::new("node2");
 
@@ -612,7 +616,7 @@ mod tests {
 
     #[test]
     fn test_serialization() {
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
         let node2 = NodeId::new("node2");
 
@@ -636,7 +640,7 @@ mod tests {
     fn test_virtual_node_collision() {
         // This test is probabilistic and might not always trigger a collision
         // In practice, collision detection would be more sophisticated
-        let mut ring = ConsistentHashRing::new(HashFunctionType::AHash);
+        let mut ring = ConsistentHashRing::new(HashFunctionType::XxHash);
         let node1 = NodeId::new("node1");
 
         // Adding many virtual nodes increases chance of collision
@@ -649,8 +653,8 @@ mod tests {
 
     #[test]
     fn test_deterministic_hashing() {
-        let ring1 = ConsistentHashRing::new(HashFunctionType::AHash);
-        let ring2 = ConsistentHashRing::new(HashFunctionType::AHash);
+        let ring1 = ConsistentHashRing::new(HashFunctionType::XxHash);
+        let ring2 = ConsistentHashRing::new(HashFunctionType::XxHash);
 
         // Same input should produce same hash
         let key = "test_key";

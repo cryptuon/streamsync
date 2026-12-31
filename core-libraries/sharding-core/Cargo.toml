@@ -18,7 +18,7 @@ bincode = { workspace = true }
 async-trait = { workspace = true }
 
 # Hash ring dependencies
-ahash = { workspace = true }
+xxhash-rust = { workspace = true }
 dashmap = { workspace = true }
 rand = { workspace = true }
 
