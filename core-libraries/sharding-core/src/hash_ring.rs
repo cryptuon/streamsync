@@ -357,14 +357,14 @@ impl ConsistentHashRing {
             hash_function: self.hash_function,
         };
 
-        bincode::serialize(&state).map_err(|e| ShardError::SerializationError {
+        bincode::serde::encode_to_vec(&state, bincode::config::legacy()).map_err(|e| ShardError::SerializationError {
             reason: e.to_string(),
         })
     }
 
     /// Deserialize and restore ring state
     pub fn deserialize(data: &[u8]) -> Result<Self> {
-        let state: HashRingState = bincode::deserialize(data).map_err(|e| ShardError::DeserializationError {
+        let state: HashRingState = bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).map_err(|e| ShardError::DeserializationError {
             reason: e.to_string(),
         })?;
 
@@ -433,7 +433,7 @@ mod tests {
             virtual_nodes: vec![VirtualNode::new(0, NodeId::new("alpha"), 0)],
             hash_function: HashFunctionType::XxHash,
         };
-        let bytes = bincode::serialize(&state).unwrap();
+        let bytes = bincode::serde::encode_to_vec(&state, bincode::config::legacy()).unwrap();
         assert!(matches!(
             ConsistentHashRing::deserialize(&bytes),
             Err(ShardError::DeserializationError { .. })

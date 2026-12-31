@@ -24,8 +24,8 @@ futures = "0.3"
 # Serialization
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-# bincode 3.0.0 only emits compile_error! Keep the existing 1.x wire format.
-bincode = "2.0"
+# bincode 3.0.0 only emits compile_error! Call sites use bincode::config::legacy() to keep the 1.x wire format.
+bincode = { version = "2.0", features = ["serde"] }
 
 # Networking
 nng = "1.0"

@@ -216,9 +216,17 @@ impl From<serde_json::Error> for NetworkError {
     }
 }
 
-impl From<bincode::Error> for NetworkError {
-    fn from(err: bincode::Error) -> Self {
+impl From<bincode::error::EncodeError> for NetworkError {
+    fn from(err: bincode::error::EncodeError) -> Self {
         NetworkError::SerializationError {
+            reason: err.to_string(),
+        }
+    }
+}
+
+impl From<bincode::error::DecodeError> for NetworkError {
+    fn from(err: bincode::error::DecodeError) -> Self {
+        NetworkError::DeserializationError {
             reason: err.to_string(),
         }
     }

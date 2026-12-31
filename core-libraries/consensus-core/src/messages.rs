@@ -115,12 +115,12 @@ impl PrePrepareData {
 
     /// Serialize to bytes for message data
     pub fn to_bytes(&self) -> Vec<u8> {
-        bincode::serialize(self).unwrap_or_default()
+        bincode::serde::encode_to_vec(self, bincode::config::legacy()).unwrap_or_default()
     }
 
     /// Deserialize from bytes
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
-        bincode::deserialize(data).ok()
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).ok()
     }
 }
 
@@ -147,12 +147,12 @@ impl PrepareData {
 
     /// Serialize to bytes for message data
     pub fn to_bytes(&self) -> Vec<u8> {
-        bincode::serialize(self).unwrap_or_default()
+        bincode::serde::encode_to_vec(self, bincode::config::legacy()).unwrap_or_default()
     }
 
     /// Deserialize from bytes
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
-        bincode::deserialize(data).ok()
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).ok()
     }
 }
 
@@ -179,12 +179,12 @@ impl CommitData {
 
     /// Serialize to bytes for message data
     pub fn to_bytes(&self) -> Vec<u8> {
-        bincode::serialize(self).unwrap_or_default()
+        bincode::serde::encode_to_vec(self, bincode::config::legacy()).unwrap_or_default()
     }
 
     /// Deserialize from bytes
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
-        bincode::deserialize(data).ok()
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).ok()
     }
 }
 
@@ -223,12 +223,12 @@ impl ViewChangeData {
 
     /// Serialize to bytes for message data
     pub fn to_bytes(&self) -> Vec<u8> {
-        bincode::serialize(self).unwrap_or_default()
+        bincode::serde::encode_to_vec(self, bincode::config::legacy()).unwrap_or_default()
     }
 
     /// Deserialize from bytes
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
-        bincode::deserialize(data).ok()
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).ok()
     }
 }
 
@@ -274,12 +274,12 @@ impl NewViewData {
 
     /// Serialize to bytes for message data
     pub fn to_bytes(&self) -> Vec<u8> {
-        bincode::serialize(self).unwrap_or_default()
+        bincode::serde::encode_to_vec(self, bincode::config::legacy()).unwrap_or_default()
     }
 
     /// Deserialize from bytes
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
-        bincode::deserialize(data).ok()
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).ok()
     }
 }
 
@@ -318,12 +318,12 @@ impl CheckpointData {
 
     /// Serialize to bytes for message data
     pub fn to_bytes(&self) -> Vec<u8> {
-        bincode::serialize(self).unwrap_or_default()
+        bincode::serde::encode_to_vec(self, bincode::config::legacy()).unwrap_or_default()
     }
 
     /// Deserialize from bytes
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
-        bincode::deserialize(data).ok()
+        bincode::serde::decode_from_slice(data, bincode::config::legacy()).map(|(v, _)| v).ok()
     }
 }
 
