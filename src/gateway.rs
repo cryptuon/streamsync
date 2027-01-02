@@ -343,6 +343,11 @@ async fn create_account(
     State(gateway): State<Arc<PaymentGateway>>,
     Json(request): Json<CreateAccountRequest>,
 ) -> Result<Json<CreateAccountResponse>, StatusCode> {
+    // Public signup only creates free accounts; paid tiers need payment first.
+    if request.tier != "free" {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
     let api_key = format!("strm_{}", Uuid::new_v4().to_string().replace("-", ""));
 
     let mut economics = gateway.economics.write().await;
@@ -592,5 +597,47 @@ mod tests {
         assert!(gateway.consume_payment(key.clone()).await);
         assert!(gateway.is_payment_consumed(&key).await);
         assert!(!gateway.consume_payment(key).await);
+    }
+
+    async fn signup(tier: &str) -> (Result<String, StatusCode>, usize) {
+        let (manager, _events) = EconomicsManager::new();
+        let economics = Arc::new(RwLock::new(manager));
+        let gateway = Arc::new(PaymentGateway::new(
+            GatewayConfig {
+                stripe_secret_key: None,
+                solana_rpc_url: "http://127.0.0.1:8899".to_string(),
+                treasury_wallet: TREASURY.to_string(),
+                supported_tokens: vec![PaymentToken::USDC],
+                minimum_payment_usd: 1.0,
+            },
+            economics.clone(),
+        ));
+        let request = CreateAccountRequest {
+            email: "user@example.com".to_string(),
+            tier: tier.to_string(),
+        };
+
+        let result = create_account(State(gateway), Json(request))
+            .await
+            .map(|Json(response)| response.tier);
+        let accounts = economics.read().await.account_count();
+        (result, accounts)
+    }
+
+    #[tokio::test]
+    async fn gateway_signup_accepts_free_tier() {
+        assert_eq!(signup("free").await, (Ok("free".to_string()), 1));
+    }
+
+    #[tokio::test]
+    async fn gateway_signup_rejects_unknown_tier() {
+        assert_eq!(signup("platinum").await, (Err(StatusCode::BAD_REQUEST), 0));
+    }
+
+    #[tokio::test]
+    async fn gateway_signup_rejects_paid_tiers() {
+        for tier in ["basic", "pro", "enterprise"] {
+            assert_eq!(signup(tier).await, (Err(StatusCode::BAD_REQUEST), 0), "{tier}");
+        }
     }
 }
