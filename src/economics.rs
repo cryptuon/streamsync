@@ -219,6 +219,12 @@ impl EconomicsManager {
         Ok(user_id)
     }
 
+    /// Number of registered accounts
+    #[cfg(test)]
+    pub(crate) fn account_count(&self) -> usize {
+        self.user_accounts.len()
+    }
+
     /// Add credits to user account
     pub async fn add_credits(&mut self, user_id: Uuid, amount: f64, token: PaymentToken) -> Result<()> {
         if let Some(account) = self.user_accounts.get_mut(&user_id) {
