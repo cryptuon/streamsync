@@ -9,6 +9,8 @@ Only account usage requires an API key.
 
 No authentication header is required. Send `email` and `tier` as strings,
 for example `{"email":"user@example.com","tier":"free"}`.
+Only the `free` tier is accepted. A paid or unknown tier returns HTTP 400
+and no account is created.
 Save the returned `user_id` for payments and keep the `api_key` private.
 The example masks the key.
 
