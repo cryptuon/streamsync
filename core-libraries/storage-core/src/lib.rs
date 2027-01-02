@@ -5,6 +5,7 @@ pub mod query;
 pub mod schema;
 pub mod compression;
 pub mod cache;
+mod validate;
 
 pub use backend::{StorageBackend, DuckDBBackend};
 pub use config::StorageConfig;
