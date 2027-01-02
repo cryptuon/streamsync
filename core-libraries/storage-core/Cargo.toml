@@ -27,6 +27,9 @@ dashmap = { workspace = true }
 ahash = { workspace = true }
 rayon = { workspace = true }
 
+# Input validation
+bs58 = "0.5"
+
 # Compression
 flate2 = { workspace = true }
 

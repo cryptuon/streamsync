@@ -10,6 +10,7 @@ use crate::compression::{BatchCompressor, CompressionStats};
 use crate::config::StorageConfig;
 use crate::query::{QueryEngine, QueryResult, QueryStats};
 use crate::schema::SchemaManager;
+use crate::validate;
 
 // Events for storage operations
 #[derive(Debug, Clone)]
@@ -227,6 +228,7 @@ impl StorageManager {
     }
 
     pub async fn get_transaction_by_signature(&self, signature: &str) -> Result<QueryResult> {
+        validate::signature(signature)?;
         let sql = format!("SELECT * FROM transactions WHERE signature = '{}' LIMIT 1", signature);
         self.execute_query(&sql).await
     }
@@ -237,6 +239,7 @@ impl StorageManager {
     }
 
     pub async fn get_transactions_by_program(&self, program_id: &str, limit: u32) -> Result<QueryResult> {
+        validate::pubkey(program_id)?;
         let sql = format!(
             "SELECT t.* FROM transactions t JOIN instructions i ON t.id = i.transaction_id WHERE i.program_id = '{}' ORDER BY t.block_time DESC LIMIT {}",
             program_id, limit
@@ -245,6 +248,7 @@ impl StorageManager {
     }
 
     pub async fn get_account_activity(&self, pubkey: &str, limit: u32) -> Result<QueryResult> {
+        validate::pubkey(pubkey)?;
         let sql = format!(
             "SELECT t.* FROM transactions t JOIN accounts a ON t.id = a.transaction_id WHERE a.pubkey = '{}' ORDER BY t.block_time DESC LIMIT {}",
             pubkey, limit
@@ -332,4 +336,39 @@ impl StorageManager {
     }
 
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const INJECTION: &str = "x' OR '1'='1";
+
+    async fn manager() -> StorageManager {
+        StorageManager::new(StorageConfig::default()).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn get_transaction_by_signature_rejects_quotes() {
+        let manager = manager().await;
+        assert!(manager.get_transaction_by_signature(INJECTION).await.is_err());
+        let signature = bs58::encode([7u8; 64]).into_string();
+        assert!(manager.get_transaction_by_signature(&signature).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn get_transactions_by_program_rejects_quotes() {
+        let manager = manager().await;
+        assert!(manager.get_transactions_by_program(INJECTION, 10).await.is_err());
+        let program = bs58::encode([7u8; 32]).into_string();
+        assert!(manager.get_transactions_by_program(&program, 10).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn get_account_activity_rejects_quotes() {
+        let manager = manager().await;
+        assert!(manager.get_account_activity(INJECTION, 10).await.is_err());
+        let pubkey = bs58::encode([7u8; 32]).into_string();
+        assert!(manager.get_account_activity(&pubkey, 10).await.is_ok());
+    }
 }

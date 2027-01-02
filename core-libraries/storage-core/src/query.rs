@@ -1,4 +1,4 @@
-use anyhow::Result;
+use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::backend::{StorageBackend, TableStats};
 use crate::cache::StorageCache;
+use crate::validate;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QueryResult {
@@ -256,6 +257,13 @@ impl QueryEngine {
     }
 }
 
+/// Columns that `QueryBuilder::order_by` accepts.
+const ORDER_COLUMNS: &[&str] = &[
+    "id", "slot", "block_time", "block_height", "signature", "fee", "success",
+    "compute_units_consumed", "transaction_count", "total_fees", "pubkey",
+    "program_id", "instruction_index", "created_at",
+];
+
 // Query builder for common Solana queries
 pub struct QueryBuilder {
     table: String,
@@ -276,14 +284,24 @@ impl QueryBuilder {
         }
     }
 
-    pub fn where_condition(mut self, condition: &str) -> Self {
+    /// Adds a raw condition. Quotes are rejected, so it cannot carry string literals.
+    pub fn where_condition(mut self, condition: &str) -> Result<Self> {
+        if condition.contains('\'') {
+            bail!("condition must not contain quotes");
+        }
         self.conditions.push(condition.to_string());
-        self
+        Ok(self)
     }
 
-    pub fn order_by(mut self, column: &str, direction: &str) -> Self {
+    pub fn order_by(mut self, column: &str, direction: &str) -> Result<Self> {
+        if !ORDER_COLUMNS.contains(&column) {
+            bail!("cannot order by unknown column");
+        }
+        if !matches!(direction, "ASC" | "DESC") {
+            bail!("order direction must be ASC or DESC");
+        }
         self.order_by = Some(format!("{} {}", column, direction));
-        self
+        Ok(self)
     }
 
     pub fn limit(mut self, limit: u32) -> Self {
@@ -332,19 +350,54 @@ impl QueryBuilder {
     }
 
     // Convenience methods for common Solana queries
-    pub fn by_slot_range(self, start_slot: u64, end_slot: u64) -> Self {
-        self.where_condition(&format!("slot >= {} AND slot <= {}", start_slot, end_slot))
+    pub fn by_slot_range(mut self, start_slot: u64, end_slot: u64) -> Self {
+        self.conditions.push(format!("slot >= {} AND slot <= {}", start_slot, end_slot));
+        self
     }
 
-    pub fn by_signature(self, signature: &str) -> Self {
-        self.where_condition(&format!("signature = '{}'", signature))
+    pub fn by_signature(mut self, signature: &str) -> Result<Self> {
+        validate::signature(signature)?;
+        self.conditions.push(format!("signature = '{}'", signature));
+        Ok(self)
     }
 
-    pub fn successful_only(self) -> Self {
-        self.where_condition("success = true")
+    pub fn successful_only(mut self) -> Self {
+        self.conditions.push("success = true".to_string());
+        self
     }
 
-    pub fn recent_first(self) -> Self {
-        self.order_by("block_time", "DESC")
+    pub fn recent_first(mut self) -> Self {
+        self.order_by = Some("block_time DESC".to_string());
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const INJECTION: &str = "x' OR '1'='1";
+
+    #[test]
+    fn by_signature_rejects_quotes_and_accepts_base58() {
+        assert!(QueryBuilder::new("transactions").by_signature(INJECTION).is_err());
+        let signature = bs58::encode([7u8; 64]).into_string();
+        let sql = QueryBuilder::new("transactions").by_signature(&signature).unwrap().build_select();
+        assert_eq!(sql, format!("SELECT * FROM transactions WHERE signature = '{signature}'"));
+    }
+
+    #[test]
+    fn where_condition_rejects_quotes() {
+        assert!(QueryBuilder::new("transactions").where_condition(INJECTION).is_err());
+        assert!(QueryBuilder::new("transactions").where_condition("fee > 0").is_ok());
+    }
+
+    #[test]
+    fn order_by_accepts_only_known_columns_and_directions() {
+        let builder = || QueryBuilder::new("transactions");
+        assert!(builder().order_by("slot", "ASC").is_ok());
+        assert!(builder().order_by(INJECTION, "ASC").is_err());
+        assert!(builder().order_by("slot; DROP TABLE blocks", "ASC").is_err());
+        assert!(builder().order_by("slot", "DESC; --").is_err());
     }
 }
